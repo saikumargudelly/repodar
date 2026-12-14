@@ -3,7 +3,8 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const rawApiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").trim().replace(/\/+$/, "");
+const API_URL = rawApiUrl.startsWith("http://") || rawApiUrl.startsWith("https://") ? rawApiUrl : "http://localhost:8000";
 
 interface Repo {
   repo_id: number;
@@ -21,10 +22,19 @@ export async function GET(
   const { weekId } = await params;
   let repos: Repo[] = [];
   try {
-    const res = await fetch(`${API_URL}/snapshots/${weekId}`, { next: { revalidate: 900 } });
-    if (res.ok) {
-      const data = await res.json();
-      repos = data.repos ?? [];
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    try {
+      const res = await fetch(`${API_URL}/snapshots/${encodeURIComponent(weekId)}`, {
+        next: { revalidate: 900 },
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        repos = data.repos ?? [];
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
   } catch (err) {
     console.error("Failed to fetch snapshot for OG image", err);
@@ -99,7 +109,7 @@ export async function GET(
               </div>
               <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "2px" }}>
                 <span style={{ color: "#ffffff", fontSize: "16px", fontWeight: 700 }}>
-                  {repo.stars?.toLocaleString()} ★
+                  {repo.stars?.toLocaleString()} stars
                 </span>
                 <span style={{ color: "#3fb950", fontSize: "13px", fontWeight: 700 }}>
                   +{repo.star_velocity_7d?.toFixed(0)}/day

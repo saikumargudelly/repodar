@@ -217,17 +217,12 @@ function OrgResults({ data }: { data: OrgHealthResponse }) {
 function EmptyState() {
   return (
     <div className="panel" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", padding: "56px 32px", textAlign: "center" }}>
-      <div className="narutorun-container" style={{ padding: "0 0 8px 0" }}>
-        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="var(--color-text-tertiary)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="narutorun-svg">
-          <circle cx="29" cy="12" r="3" />
-          <path d="M 27 9 L 24 7 L 26 10 L 23 10 L 26 12" />
-          <path d="M 29 9 L 32 6 L 31 10 L 34 8 L 32 11" />
-          <path d="M 25 13 C 23 13, 21 11, 19 12 C 17 13, 16 15, 14 14" />
-          <path d="M 29 15 L 18 28" />
-          <path d="M 27 17 L 10 21" />
-          <path d="M 27 17 L 8 23" />
-          <path d="M 18 28 L 26 34 L 20 44" />
-          <path d="M 18 28 L 10 35 L 4 33" />
+      <div style={{ padding: "0 0 8px 0", color: "var(--text-muted)" }}>
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="17" x2="12" y2="21" />
+          <path d="m17 9-3-3-3 6-3-3" />
         </svg>
       </div>
       <div style={{ fontFamily: "var(--font-sans)", fontSize: "14px", color: "var(--text-secondary)", fontWeight: 500 }}>

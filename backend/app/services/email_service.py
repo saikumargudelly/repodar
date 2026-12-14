@@ -9,16 +9,64 @@ logger = logging.getLogger(__name__)
 FRONTEND_URL = os.getenv("FRONTEND_URL", "https://repodar.vercel.app").rstrip("/")
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "alerts@repodar.vercel.app")
+UNVERIFIED_FROM_SUFFIXES = (".vercel.app", ".onrender.com")
+
+
+def _get_resend_api_key() -> str:
+    return os.getenv("RESEND_API_KEY") if "RESEND_API_KEY" in os.environ else RESEND_API_KEY
+
+
+def _get_from_email() -> str:
+    return os.getenv("RESEND_FROM_EMAIL") if "RESEND_FROM_EMAIL" in os.environ else FROM_EMAIL
+
+
+def _extract_email_domain(address: str) -> str:
+    addr = address.strip()
+    if "<" in addr and ">" in addr:
+        addr = addr.split("<", 1)[1].split(">", 1)[0].strip()
+    if "@" not in addr:
+        return ""
+    return addr.rsplit("@", 1)[1].lower().strip()
+
+
+def is_valid_sender_email(from_email: str) -> bool:
+    """Return False if sender domain is missing or uses an unverified platform domain."""
+    domain = _extract_email_domain(from_email)
+    if not domain:
+        return False
+    return not any(domain.endswith(suffix) for suffix in UNVERIFIED_FROM_SUFFIXES)
+
+
+def validate_email_config() -> tuple[bool, Optional[str]]:
+    """Validate Resend API key and sender domain; logs explicit errors on misconfiguration."""
+    api_key = _get_resend_api_key().strip()
+    from_email = _get_from_email().strip()
+    if not api_key:
+        logger.warning("RESEND_API_KEY not set — email delivery is unavailable")
+        return False, "RESEND_API_KEY not configured"
+    if not is_valid_sender_email(from_email):
+        domain = _extract_email_domain(from_email) or from_email
+        logger.error(
+            "RESEND_FROM_EMAIL (%s) uses an unverified or invalid domain (%s); "
+            "Resend rejects *.vercel.app and *.onrender.com domains.",
+            from_email,
+            domain,
+        )
+        return False, f"RESEND_FROM_EMAIL uses unverified domain: {domain}"
+    return True, None
 
 
 async def send_email(to_email: str, subject: str, html: str, text: Optional[str] = None) -> tuple[bool, Optional[str]]:
     """Send an email asynchronously via Resend if configured."""
-    if not RESEND_API_KEY:
-        logger.warning("RESEND_API_KEY not set — email send skipped")
-        return False, "RESEND_API_KEY not configured"
+    ok, err = validate_email_config()
+    if not ok:
+        return False, err
+
+    api_key = _get_resend_api_key().strip()
+    from_email = _get_from_email().strip()
 
     payload = {
-        "from": FROM_EMAIL,
+        "from": from_email,
         "to": [to_email],
         "subject": subject,
         "html": html,
@@ -31,7 +79,7 @@ async def send_email(to_email: str, subject: str, html: str, text: Optional[str]
             response = await client.post(
                 "https://api.resend.com/emails",
                 headers={
-                    "Authorization": f"Bearer {RESEND_API_KEY}",
+                    "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
                 },
                 json=payload,

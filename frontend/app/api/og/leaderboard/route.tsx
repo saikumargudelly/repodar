@@ -3,7 +3,8 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const rawApiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").trim().replace(/\/+$/, "");
+const API_URL = rawApiUrl.startsWith("http://") || rawApiUrl.startsWith("https://") ? rawApiUrl : "http://localhost:8000";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
@@ -11,10 +12,19 @@ export async function GET(req: NextRequest) {
 
   let entries: Array<{ owner: string; name: string; star_gain?: number; trend_score?: number }> = [];
   try {
-    const res = await fetch(`${API_URL}/dashboard/leaderboard?period=${period}&limit=5`, { cache: "no-store" });
-    if (res.ok) {
-      const data = await res.json();
-      entries = data.entries ?? [];
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    try {
+      const res = await fetch(`${API_URL}/dashboard/leaderboard?period=${encodeURIComponent(period)}&limit=5`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        entries = data.entries ?? [];
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
   } catch {
     // render fallback
@@ -64,7 +74,7 @@ export async function GET(req: NextRequest) {
                 {entry.owner}/{entry.name}
               </span>
               <span style={{ color: "#f59e0b", fontSize: "18px", fontWeight: 700, display: "flex" }}>
-                +{(entry.star_gain ?? 0).toLocaleString()} ★
+                {`+${(entry.star_gain ?? 0).toLocaleString()} stars`}
               </span>
             </div>
           ))}

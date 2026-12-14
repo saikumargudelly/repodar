@@ -11,13 +11,15 @@ import {
   recordLatency
 } from "./metrics";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const BASE = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8000").replace(/\/+$/, "");
 
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes client-side session cache
 
 const activeRequests = new Map<string, Promise<any>>();
 
-async function apiFetch<T>(path: string, options?: RequestInit, retries = 3): Promise<T> {
+const REQUEST_TIMEOUT_MS = 10_000;
+
+async function apiFetch<T>(path: string, options?: RequestInit, retries = 2): Promise<T> {
   const method = options?.method ?? "GET";
   
   // 1. Intercept and block invalid Authorization tokens
@@ -90,10 +92,23 @@ async function apiFetch<T>(path: string, options?: RequestInit, retries = 3): Pr
   const performFetch = async (): Promise<T> => {
     let attempt = 0;
     while (attempt < retries) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      const externalSignal = options?.signal;
+      const onExternalAbort = () => controller.abort();
+      if (externalSignal) {
+        if (externalSignal.aborted) {
+          controller.abort();
+        } else {
+          externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+        }
+      }
+
       try {
         const res = await fetch(`${BASE}${path}`, {
           ...options,
           headers,
+          signal: controller.signal,
         });
 
         const latency = Date.now() - startTime;
@@ -149,12 +164,25 @@ async function apiFetch<T>(path: string, options?: RequestInit, retries = 3): Pr
         return await res.json() as T;
       } catch (error) {
         recordNetworkError();
+        const isAbort = error instanceof Error && error.name === "AbortError";
+        const isCallerAbort = isAbort && externalSignal?.aborted;
+        if (isCallerAbort) {
+          throw error;
+        }
         if (attempt < retries - 1 && !(error instanceof Error && error.message.startsWith("API "))) {
           attempt++;
           await new Promise(r => setTimeout(r, 1000 * attempt));
           continue;
         }
+        if (isAbort) {
+          throw new Error("Request timed out — the server may be starting up. Please retry.");
+        }
         throw error;
+      } finally {
+        clearTimeout(timeoutId);
+        if (externalSignal) {
+          externalSignal.removeEventListener("abort", onExternalAbort);
+        }
       }
     }
     throw new Error("Max retries exceeded");
@@ -322,6 +350,7 @@ export interface OverviewResponse {
   total_repos: number;       // active repos only
   discovered_repos: number;  // auto-discovered subset
   healthy_repos: number;     // active repos with sustainability_label == GREEN
+  digest_enabled?: boolean;
   top_breakout: BreakoutRepo[];
   sustainability_ranking: SustainabilityEntry[];
   category_growth: CategoryMetrics[];
@@ -1095,6 +1124,20 @@ export const api = {
 
   // Reports
   getWeeklyReport: () => apiFetch<WeeklyReport>("/reports/weekly"),
+  getPublicSnapshot: async (): Promise<PublicSnapshot> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 26_000);
+    try {
+      const res = await fetch("/api/public-snapshot", { signal: controller.signal });
+      const data = (await res.json()) as PublicSnapshot;
+      if (!res.ok || data.warmingUp) {
+        throw new Error("Live telemetry is temporarily unreachable. Retry.");
+      }
+      return data;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  },
 
   // Admin
   triggerFullPipeline: () =>
@@ -1309,6 +1352,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, verticals }),
     }),
+  confirmSubscription: (token: string) =>
+    apiFetch<{ message: string }>(`/subscribe/confirm?token=${encodeURIComponent(token)}`),
 
   // Ecosystem Intelligence
   getEcosystemMap: (repo: string) =>
@@ -1371,9 +1416,8 @@ export const api = {
      * read Authorization from the __token query param for SSE compatibility.
      */
     streamUrl: (sessionId: string, token: string, message: string, tier?: string) => {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
       return (
-        `${base}/research/sessions/${sessionId}/stream` +
+        `${BASE}/research/sessions/${sessionId}/stream` +
         `?message=${encodeURIComponent(message)}` +
         `&user_tier=${tier ?? "free"}` +
         `&__token=${encodeURIComponent(token)}`
@@ -1593,6 +1637,18 @@ export interface EcosystemStrength {
     total_stars: number;
     average_velocity: number;
   };
+}
+
+export interface PublicSnapshot {
+  warmingUp: boolean;
+  digest_enabled: boolean;
+  overview: OverviewResponse | null;
+  weeklyReport: WeeklyReport | null;
+  alerts: AlertResponse[] | null;
+  leaderboard: LeaderboardResponse | null;
+  earlyGems: EarlyRadarRepo[] | null;
+  earlyNew: EarlyRadarRepo[] | null;
+  fetchedAt: string;
 }
 
 export interface EcosystemMapResponse {

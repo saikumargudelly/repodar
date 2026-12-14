@@ -4,7 +4,8 @@ from datetime import datetime, date, timezone, timedelta
 from typing import Optional, List
 
 import aiohttp
-from fastapi import APIRouter, Depends, HTTPException, Query, Path
+from fastapi import APIRouter, Depends, HTTPException, Query, Path, Request
+from slowapi import Limiter
 from sqlalchemy import func, or_, and_
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
@@ -12,10 +13,12 @@ from dotenv import load_dotenv
 
 from app.database import get_db
 from app.models import Repository, ComputedMetric, DailyMetric
+from app.utils.rate_limit import get_client_ip
 
 load_dotenv()
 
 router = APIRouter(prefix="/repos", tags=["Repositories"])
+limiter = Limiter(key_func=get_client_ip)
 
 
 # ─── Response schemas ────────────────────────────────────────────────────────
@@ -910,7 +913,9 @@ def _persist_delta_run_metrics(repo_id: str, m: dict, age_days: int, today: date
         db.close()
 
 @router.post("/{owner}/{name}/delta-run", response_model=RepoDetail)
+@limiter.limit("5/hour")
 async def delta_run_repo(
+    request: Request,
     owner: str,
     name: str,
     db: Session = Depends(get_db),

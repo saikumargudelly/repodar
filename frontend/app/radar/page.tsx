@@ -78,13 +78,13 @@ export default function RadarPage() {
   }, [maxAge, maxStars, minAccel]);
 
   // Queries
-  const { data: radarData, isLoading: radarLoading } = useQuery({
+  const { data: radarData, isLoading: radarLoading, error: radarError, refetch: refetchRadar } = useQuery({
     queryKey: ["radar-established", verticalFilter],
     queryFn: () => api.getRadar(false, "All", verticalFilter === "all" ? undefined : verticalFilter, "trend_score", "desc", 100),
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: earlyData, isLoading: earlyLoading } = useQuery({
+  const { data: earlyData, isLoading: earlyLoading, error: earlyError, refetch: refetchEarly } = useQuery({
     queryKey: ["radar-early-unified", verticalFilter, debouncedMaxAge, debouncedMaxStars, debouncedMinAccel],
     queryFn: () => api.getEarlyRadar({
       vertical: verticalFilter === "all" ? undefined : verticalFilter,
@@ -172,6 +172,7 @@ export default function RadarPage() {
   }, [combinedRows]);
 
   const isLoading = radarLoading || earlyLoading;
+  const hasError = !isLoading && (Boolean(radarError) && Boolean(earlyError));
 
   const TD_MONO: React.CSSProperties = { fontFamily: "var(--font-mono)", padding: "10px 12px" };
   const TH_STYLE: React.CSSProperties = {
@@ -354,6 +355,19 @@ export default function RadarPage() {
         {isLoading ? (
           <div style={{ padding: "40px" }}>
             <Skeleton shape="table" />
+          </div>
+        ) : hasError ? (
+          <div style={{ padding: "56px 24px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
+            <span style={{ color: C.red, fontSize: "13px", fontFamily: "var(--font-mono)" }}>
+              ✕ Unable to load radar telemetry — the backend may be waking up.
+            </span>
+            <button
+              onClick={() => { void refetchRadar(); void refetchEarly(); }}
+              className="btn-cyber btn-cyber-cyan"
+              style={{ padding: "8px 18px", fontSize: "12px" }}
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <table style={{ width: "100%", borderCollapse: "collapse" }}>

@@ -8,10 +8,10 @@ from logging.handlers import RotatingFileHandler
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 from app.middleware import APIKeyMiddleware
+from app.utils.rate_limit import get_client_ip
 
 from app.database import engine, ensure_db_schema_upgraded
 from app.models import Repository, DailyMetric, ComputedMetric  # noqa — registers models
@@ -428,6 +428,14 @@ async def lifespan(app: FastAPI):
     logger.info("Repodar starting up...")
     _log_rss("startup")  # Phase 0: baseline RSS measurement at cold start
 
+    # Validate Clerk JWKS configuration (fail loudly in logs if missing)
+    from app.auth import validate_auth_configuration
+    validate_auth_configuration()
+
+    # Validate Resend email configuration at startup
+    from app.services.email_service import validate_email_config
+    validate_email_config()
+
     # Validate LLM configurations
     try:
         from app.utils.llm_providers import validate_llm_configuration
@@ -547,7 +555,7 @@ app = FastAPI(
 # ── Rate limiter (slowapi) ────────────────────────────────────────────────────
 # Uses client IP as key. The limiter instance is imported by routers that
 # need per-endpoint rate limiting (e.g. the STT endpoint).
-limiter = Limiter(key_func=get_remote_address, default_limits=[])
+limiter = Limiter(key_func=get_client_ip, default_limits=[])
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 

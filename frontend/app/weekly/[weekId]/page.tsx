@@ -370,7 +370,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
   const renderSlideRepoCard = (repo: any, rank: number, showComment: boolean = false) => {
     const bc = healthColor(repo.sustainability_label || "");
     return (
-      <div key={repo.repo_id} style={{ background: "#262524", border: "1px solid #31302f", borderLeft: `5px solid ${bc}`, borderRadius: "0 8px 8px 0", padding: "20px 24px", display: "flex", flexDirection: "column", gap: "12px", width: "100%", boxSizing: "border-box", fontFamily: "Inter, sans-serif" }}>
+      <div key={repo.repo_id} style={{ background: "#262524", borderTop: "1px solid #31302f", borderRight: "1px solid #31302f", borderBottom: "1px solid #31302f", borderLeftWidth: "5px", borderLeftStyle: "solid", borderLeftColor: bc, borderRadius: "0 8px 8px 0", padding: "20px 24px", display: "flex", flexDirection: "column", gap: "12px", width: "100%", boxSizing: "border-box", fontFamily: "Inter, sans-serif" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
             <span style={{ fontSize: "22px", fontWeight: 800, color: "#00f0ff", opacity: 0.6, fontFamily: "monospace" }}>#{String(rank).padStart(2, "0")}</span>
@@ -396,7 +396,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
   const renderSlideRepoCompact = (repo: any, rank: number) => {
     const bc = healthColor(repo.sustainability_label || "");
     return (
-      <div key={repo.repo_id} style={{ background: "#262524", border: "1px solid #31302f", borderLeft: `4px solid ${bc}`, borderRadius: "0 4px 4px 0", padding: "12px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", boxSizing: "border-box", fontFamily: "Inter, sans-serif" }}>
+      <div key={repo.repo_id} style={{ background: "#262524", borderTop: "1px solid #31302f", borderRight: "1px solid #31302f", borderBottom: "1px solid #31302f", borderLeftWidth: "4px", borderLeftStyle: "solid", borderLeftColor: bc, borderRadius: "0 4px 4px 0", padding: "12px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", boxSizing: "border-box", fontFamily: "Inter, sans-serif" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0, flex: 1 }}>
           <span style={{ fontSize: "15px", fontWeight: 800, color: "#00f0ff", opacity: 0.6, width: "30px", fontFamily: "monospace" }}>#{String(rank).padStart(2, "0")}</span>
           <div style={{ fontSize: "14px", fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{repo.owner}/<span style={{ color: "#00f0ff" }}>{repo.name}</span></div>

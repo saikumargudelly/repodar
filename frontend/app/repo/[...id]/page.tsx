@@ -20,7 +20,6 @@ import { SignalExplainer } from "@/components/repo/SignalExplainer";
 import { CommitHeatmap } from "@/components/repo/CommitHeatmap";
 import { ReleaseChangelog } from "@/components/repo/ReleaseChangelog";
 import { SocialMentionsFeed } from "@/components/repo/SocialMentionsFeed";
-import { ForecastChart } from "@/components/forecast/ForecastChart";
 import { EcosystemOverview } from "@/components/repo/EcosystemOverview";
 import {
   StarHistoryChart,
@@ -221,7 +220,7 @@ function SustainabilityDiagnostics({ repo }: { repo: any }) {
         </div>
 
         {/* Recommendation explanation */}
-        <div style={{ background: "rgba(255, 255, 255, 0.005)", border: `1px solid var(--border)`, borderLeft: `3px solid ${barColor}`, borderRadius: "4px", padding: "10px 12px" }}>
+        <div style={{ background: "rgba(255, 255, 255, 0.005)", borderTop: "1px solid var(--border)", borderRight: "1px solid var(--border)", borderBottom: "1px solid var(--border)", borderLeftWidth: "3px", borderLeftStyle: "solid", borderLeftColor: barColor, borderRadius: "4px", padding: "10px 12px" }}>
           <span style={{ display: "block", fontSize: "10px", fontWeight: 700, color: ratingColor, textTransform: "uppercase", marginBottom: "3px" }}>
             Rating: {label}
           </span>
@@ -437,9 +436,11 @@ export default function RepoDeepDive() {
             fontSize: "13.5px",
             fontWeight: activeTab === "metrics" ? 500 : 400,
             color: activeTab === "metrics" ? "var(--text-primary)" : "var(--text-muted)",
+            borderTop: "none",
+            borderLeft: "none",
+            borderRight: "none",
             borderBottom: activeTab === "metrics" ? "2px solid var(--text-primary)" : "2px solid transparent",
             background: "none",
-            border: "none",
             cursor: "pointer",
             fontFamily: "var(--font-sans)",
             transition: "all 0.15s ease",
@@ -455,9 +456,11 @@ export default function RepoDeepDive() {
             fontSize: "13.5px",
             fontWeight: activeTab === "ecosystem" ? 500 : 400,
             color: activeTab === "ecosystem" ? "var(--text-primary)" : "var(--text-muted)",
+            borderTop: "none",
+            borderLeft: "none",
+            borderRight: "none",
             borderBottom: activeTab === "ecosystem" ? "2px solid var(--text-primary)" : "2px solid transparent",
             background: "none",
-            border: "none",
             cursor: "pointer",
             fontFamily: "var(--font-sans)",
             transition: "all 0.15s ease",
@@ -557,12 +560,9 @@ export default function RepoDeepDive() {
             </div>
           ) }
 
-          {/* Row 5: Star History & Star Forecast (No Double Nesting) */}
+          {/* Row 5: Star History */}
           {dailyMetrics && dailyMetrics.length > 0 && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-              <StarHistoryChart data={dailyMetrics} mentions={mentions} />
-              <ForecastChart owner={repo.owner} name={repo.name} />
-            </div>
+            <StarHistoryChart data={dailyMetrics} mentions={mentions} />
           )}
 
           {/* Row 6: Momentum Signals & Telemetry Overview (3-Column Row) */}

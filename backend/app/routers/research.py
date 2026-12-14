@@ -38,10 +38,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, selectinload
 from slowapi import Limiter
-from slowapi.util import get_remote_address
 
 from app.auth import get_current_user
 from app.database import get_db
+from app.utils.rate_limit import get_client_ip
 from app.models.research import (
     ResearchSession,
     ResearchMessage,
@@ -58,7 +58,7 @@ from app.services.research_agent import (
 )
 
 logger = logging.getLogger(__name__)
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=get_client_ip)
 router = APIRouter(prefix="/research", tags=["Research"])
 
 STT_DEFAULT_MODEL = os.getenv("GROQ_STT_MODEL", "whisper-large-v3-turbo")

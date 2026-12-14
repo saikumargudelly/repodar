@@ -28,45 +28,25 @@ function getTrendLabel(score: number): string {
   return "LOW";
 }
 
-function getChakraClass(category: string): string {
-  const norm = (category || "").trim();
-  if (norm === "Agent Frameworks") return "chakra-fire";
-  if (norm === "AI / ML") return "chakra-lightning";
-  if (norm === "LLM Models") return "chakra-wind";
-  if (norm === "DevTools") return "chakra-earth";
-  if (norm === "Data & Infra") return "chakra-water";
-  return "chakra-void";
-}
-
 function SignalDot({ label }: { label: string }) {
   if (label === "HIGH") {
     return (
-      <span className="signal-container" title="High Priority alert. Repodar Radar.">
+      <span className="signal-container" title="High momentum">
         <span className="signal-high-glow"></span>
-        <span style={{ position: "relative", zIndex: 1, display: "inline-flex" }}>
-          <Logo size={10} />
-        </span>
+        <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#84cc16", position: "relative", zIndex: 1 }} />
       </span>
     );
   }
   if (label === "MID") {
     return (
-      <span className="signal-container" title="Medium alert. Sand Gourd.">
-        <svg viewBox="0 0 24 24" width="8" height="8" fill="#BA7517" stroke="none">
-          <circle cx="12" cy="12" r="10" fill="none" stroke="#BA7517" strokeWidth="2" />
-          <path d="M12,5 C10,5 9,7 9,9 C9,11 11,11.5 11,12 C11,12.5 9,13 9,15 C9,17 10,19 12,19 C14,19 15,17 15,15 C15,13 13,12.5 13,12 C13,11.5 15,11 15,9 C15,7 14,5 12,5 Z" fill="#BA7517" />
-        </svg>
+      <span className="signal-container" title="Moderate momentum">
+        <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#f59e0b" }} />
       </span>
     );
   }
   return (
-    <span className="signal-container" title="Low alert. Scratched Headband.">
-      <svg viewBox="0 0 24 24" width="8" height="8" fill="none">
-        <rect x="2" y="6" width="20" height="12" rx="1.5" fill="var(--color-border-secondary)" stroke="var(--color-text-tertiary)" strokeWidth="1" />
-        <circle cx="5" cy="12" r="1" fill="var(--color-text-secondary)" />
-        <circle cx="19" cy="12" r="1" fill="var(--color-text-secondary)" />
-        <line x1="4" y1="8" x2="20" y2="16" stroke="#C0392B" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
+    <span className="signal-container" title="Low momentum">
+      <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#6e7681" }} />
     </span>
   );
 }
@@ -298,10 +278,12 @@ export function ModernCategoryTrendScore({
 
                 {/* Thin Progress Bar */}
                 <div style={{ flex: 1, display: "flex", alignItems: "center", minWidth: 0 }}>
-                  <div className="chakra-bar-container">
+                  <div style={{ width: "100%", height: "3px", background: "rgba(255, 255, 255, 0.06)", borderRadius: "999px", overflow: "hidden", position: "relative" }}>
                     <div
-                      className="chakra-bar-fill"
                       style={{
+                        height: "100%",
+                        borderRadius: "999px",
+                        transition: "width 1.2s cubic-bezier(0.25, 1, 0.5, 1)",
                         width: animated ? `${percentage}%` : "0%",
                         background: categoryColorMap[item.category] || "#58a6ff",
                       }}

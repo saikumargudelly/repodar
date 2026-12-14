@@ -3,23 +3,48 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+function getAbsoluteApiUrl(): string {
+  const raw = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").trim().replace(/\/+$/, "");
+  if (raw.startsWith("http://") || raw.startsWith("https://")) {
+    return raw;
+  }
+  return "http://localhost:8000";
+}
+
+async function fetchRepoForCompare(apiUrl: string, id: string) {
+  const [owner, name] = id.split("/", 2);
+  if (!owner || !name) return null;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(
+      `${apiUrl}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+      { cache: "no-store", signal: controller.signal }
+    );
+    if (res.ok) return await res.json();
+  } catch {
+    // fall back to basic owner/name card
+  } finally {
+    clearTimeout(timeoutId);
+  }
+  return { owner, name };
+}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
-  const ids = searchParams.getAll("id"); // ?id=owner/name&id=owner/name
+  const rawIds = [
+    ...searchParams.getAll("id"),
+    ...(searchParams.get("ids")?.split(",") ?? []),
+  ]
+    .map((s) => s.trim())
+    .filter((s) => s.includes("/"));
 
-  const repos = await Promise.all(
-    ids.slice(0, 4).map(async (id) => {
-      try {
-        const res = await fetch(`${API_URL}/repos/${id}`, { cache: "no-store" });
-        if (res.ok) return res.json();
-      } catch {
-        // ignore
-      }
-      return { owner: id.split("/")[0], name: id.split("/")[1] };
-    })
-  );
+  const uniqueIds = Array.from(new Set(rawIds)).slice(0, 4);
+  const apiUrl = getAbsoluteApiUrl();
+
+  const fetched = await Promise.all(uniqueIds.map((id) => fetchRepoForCompare(apiUrl, id)));
+  const repos = fetched.filter((r): r is NonNullable<typeof r> => Boolean(r));
 
   return new ImageResponse(
     (
@@ -44,53 +69,81 @@ export async function GET(req: NextRequest) {
               REPO COMPARISON
             </span>
           </div>
-          <span style={{ color: "#1e293b", fontSize: "12px", letterSpacing: "0.1em" }}>repodar.vercel.app/compare</span>
+          <span style={{ color: "#64748b", fontSize: "12px", letterSpacing: "0.1em" }}>repodar.vercel.app/compare</span>
         </div>
 
-        <div style={{
-          display: "flex",
-          gap: "16px",
-          flex: 1,
-        }}>
-          {repos.map((repo: any, i: number) => (
-            <div key={i} style={{
-              flex: 1,
-              background: "#0f0f1a",
-              border: "1px solid #1e1e2e",
-              borderRadius: "8px",
-              padding: "24px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "12px",
-            }}>
-              <div style={{ color: "#06b6d4", fontSize: "18px", fontWeight: 700, display: "flex" }}>
-                {repo.owner}/{repo.name}
-              </div>
-              {repo.category && (
-                <div style={{ color: "#64748b", fontSize: "12px", letterSpacing: "0.08em", display: "flex" }}>
-                  {repo.category}
+        <div
+          style={{
+            display: "flex",
+            gap: "16px",
+            flex: 1,
+          }}
+        >
+          {repos.length > 0 ? (
+            repos.map((repo: any, i: number) => (
+              <div
+                key={i}
+                style={{
+                  flex: 1,
+                  background: "#0f0f1a",
+                  border: "1px solid #1e1e2e",
+                  borderRadius: "8px",
+                  padding: "24px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px",
+                }}
+              >
+                <div style={{ color: "#06b6d4", fontSize: "18px", fontWeight: 700, display: "flex" }}>
+                  {`${repo.owner}/${repo.name}`}
                 </div>
-              )}
-              <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "6px" }}>
-                {repo.trend_score != null && (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ color: "#64748b", fontSize: "11px", display: "flex" }}>TREND</span>
-                    <span style={{ color: "#f59e0b", fontSize: "20px", fontWeight: 700, display: "flex" }}>
-                      {Number(repo.trend_score).toFixed(3)}
-                    </span>
+                {repo.category ? (
+                  <div style={{ color: "#64748b", fontSize: "12px", letterSpacing: "0.08em", display: "flex" }}>
+                    {repo.category}
                   </div>
-                )}
-                {repo.stars != null && (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ color: "#64748b", fontSize: "11px", display: "flex" }}>STARS</span>
-                    <span style={{ color: "#e2e8f0", fontSize: "18px", fontWeight: 600, display: "flex" }}>
-                      ★ {Number(repo.stars).toLocaleString()}
-                    </span>
-                  </div>
-                )}
+                ) : null}
+                <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "6px" }}>
+                  {typeof repo.trend_score === "number" && Number.isFinite(repo.trend_score) ? (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ color: "#64748b", fontSize: "11px", display: "flex" }}>TREND</span>
+                      <span style={{ color: "#f59e0b", fontSize: "20px", fontWeight: 700, display: "flex" }}>
+                        {repo.trend_score.toFixed(3)}
+                      </span>
+                    </div>
+                  ) : null}
+                  {typeof repo.stars === "number" && Number.isFinite(repo.stars) ? (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ color: "#64748b", fontSize: "11px", display: "flex" }}>STARS</span>
+                      <span style={{ color: "#e2e8f0", fontSize: "18px", fontWeight: 600, display: "flex" }}>
+                        {repo.stars.toLocaleString()}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div
+              style={{
+                flex: 1,
+                background: "#0f0f1a",
+                border: "1px solid #1e1e2e",
+                borderRadius: "8px",
+                padding: "40px",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                gap: "12px",
+              }}
+            >
+              <div style={{ color: "#e2e8f0", fontSize: "28px", fontWeight: 700, display: "flex" }}>
+                Side-by-Side GitHub Repository Intelligence
+              </div>
+              <div style={{ color: "#64748b", fontSize: "18px", display: "flex" }}>
+                Compare star velocity, acceleration, and sustainability health across open-source projects.
               </div>
             </div>
-          ))}
+          )}
         </div>
       </div>
     ),

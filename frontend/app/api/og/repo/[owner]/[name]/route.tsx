@@ -3,7 +3,30 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+function getAbsoluteApiUrl(): string {
+  const raw = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").trim().replace(/\/+$/, "");
+  if (raw.startsWith("http://") || raw.startsWith("https://")) {
+    return raw;
+  }
+  return "http://localhost:8000";
+}
+
+async function fetchRepoForOg(apiUrl: string, owner: string, name: string) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(
+      `${apiUrl}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+      { cache: "no-store", signal: controller.signal }
+    );
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 export async function GET(
   _req: NextRequest,
@@ -11,31 +34,23 @@ export async function GET(
 ) {
   const { owner, name } = await params;
   const repoId = `${owner}/${name}`;
+  const apiUrl = getAbsoluteApiUrl();
 
-  let repo: {
-    owner: string;
-    name: string;
-    category?: string;
-    primary_language?: string | null;
-    trend_score?: number | null;
-    stars?: number | null;
-    repo_summary?: string | null;
-    sustainability_label?: string | null;
-  } | null = null;
+  const repo = await fetchRepoForOg(apiUrl, owner, name);
 
-  try {
-    const res = await fetch(`${API_URL}/repos/${repoId}`, { cache: "no-store" });
-    if (res.ok) repo = await res.json();
-  } catch {
-    // render fallback
-  }
-
-  const displayName   = repo ? `${repo.owner}/${repo.name}` : repoId;
-  const category      = repo?.category ?? "AI / ML";
-  const language      = repo?.primary_language ?? "";
-  const trendScore    = repo?.trend_score != null ? repo.trend_score.toFixed(3) : "—";
-  const stars         = repo?.stars != null ? repo.stars.toLocaleString() : "—";
-  const summary       = repo?.repo_summary ?? "";
+  const displayName = repo?.owner && repo?.name ? `${repo.owner}/${repo.name}` : repoId;
+  const category = typeof repo?.category === "string" && repo.category ? repo.category : "AI / ML";
+  const language = typeof repo?.primary_language === "string" ? repo.primary_language : "";
+  const trendScore =
+    typeof repo?.trend_score === "number" && Number.isFinite(repo.trend_score)
+      ? repo.trend_score.toFixed(3)
+      : "—";
+  const stars =
+    typeof repo?.stars === "number" && Number.isFinite(repo.stars)
+      ? repo.stars.toLocaleString()
+      : "—";
+  const rawSummary = typeof repo?.repo_summary === "string" ? repo.repo_summary : "";
+  const summary = rawSummary.length > 180 ? rawSummary.slice(0, 177) + "…" : rawSummary;
 
   return new ImageResponse(
     (
@@ -64,28 +79,25 @@ export async function GET(
             </span>
             <span style={{ color: "#2d2d44", fontSize: "13px" }}>|</span>
             <span style={{ color: "#64748b", fontSize: "13px", letterSpacing: "0.1em" }}>{category}</span>
-            {language && (
-              <>
-                <span style={{ color: "#2d2d44", fontSize: "13px" }}>|</span>
-                <span style={{ color: "#64748b", fontSize: "13px" }}>{language}</span>
-              </>
-            )}
+            {language ? <span style={{ color: "#2d2d44", fontSize: "13px" }}>|</span> : null}
+            {language ? <span style={{ color: "#64748b", fontSize: "13px" }}>{language}</span> : null}
           </div>
           <div style={{ color: "#e2e8f0", fontSize: "52px", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: "1.1", display: "flex" }}>
             {displayName}
           </div>
-          {summary && (
-            <div style={{
-              color: "#94a3b8",
-              fontSize: "18px",
-              lineHeight: "1.5",
-              maxWidth: "900px",
-              display: "flex",
-              // clamp to 2 lines via overflow hidden on container
-            }}>
-              {summary.length > 180 ? summary.slice(0, 177) + "…" : summary}
+          {summary ? (
+            <div
+              style={{
+                color: "#94a3b8",
+                fontSize: "18px",
+                lineHeight: "1.5",
+                maxWidth: "900px",
+                display: "flex",
+              }}
+            >
+              {summary}
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* Stats row */}
@@ -96,10 +108,10 @@ export async function GET(
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <span style={{ color: "#64748b", fontSize: "11px", letterSpacing: "0.15em" }}>STARS</span>
-            <span style={{ color: "#e2e8f0", fontSize: "40px", fontWeight: 700 }}>★ {stars}</span>
+            <span style={{ color: "#e2e8f0", fontSize: "40px", fontWeight: 700 }}>{stars}</span>
           </div>
           <div style={{ marginLeft: "auto", display: "flex", alignItems: "center" }}>
-            <span style={{ color: "#1e293b", fontSize: "13px", letterSpacing: "0.12em" }}>repodar.vercel.app</span>
+            <span style={{ color: "#64748b", fontSize: "13px", letterSpacing: "0.12em" }}>repodar.vercel.app</span>
           </div>
         </div>
       </div>

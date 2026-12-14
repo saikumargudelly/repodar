@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { useSignUp } from "@clerk/nextjs/legacy";
@@ -43,7 +43,7 @@ const PROVIDERS = [
   },
 ];
 
-export default function SignUpPage() {
+function SignUpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isLoaded: authLoaded, isSignedIn } = useAuth();
@@ -52,12 +52,16 @@ export default function SignUpPage() {
   const [error, setError] = useState<string>("");
   const autoTriggered = useRef(false);
 
+  const redirectUrl = searchParams.get("redirect_url");
+  const postAuthTarget = redirectUrl
+    ? `/post-auth?redirect_url=${encodeURIComponent(redirectUrl)}`
+    : "/post-auth";
   const providerParam = (searchParams.get("provider") || "").toLowerCase();
   const validProvider = PROVIDERS.find((p) => p.key === providerParam);
 
   useEffect(() => {
-    if (authLoaded && isSignedIn) router.replace("/post-auth");
-  }, [authLoaded, isSignedIn, router]);
+    if (authLoaded && isSignedIn) router.replace(postAuthTarget);
+  }, [authLoaded, isSignedIn, router, postAuthTarget]);
 
   useEffect(() => {
     if (!signUpLoaded || !validProvider || autoTriggered.current || (authLoaded && isSignedIn)) return;
@@ -69,7 +73,7 @@ export default function SignUpPage() {
   const startOAuth = async (providerKey: string) => {
     const provider = PROVIDERS.find((p) => p.key === providerKey);
     if (!provider || !signUp || !signUpLoaded) return;
-    if (authLoaded && isSignedIn) { router.replace("/post-auth"); return; }
+    if (authLoaded && isSignedIn) { router.replace(postAuthTarget); return; }
 
     setError("");
     setLoadingProvider(providerKey);
@@ -77,13 +81,13 @@ export default function SignUpPage() {
       await signUp.authenticateWithRedirect({
         strategy: provider.strategy,
         redirectUrl: "/sso-callback",
-        redirectUrlComplete: "/post-auth",
+        redirectUrlComplete: postAuthTarget,
       });
     } catch (err: unknown) {
       console.error("OAuth error:", err);
       const message = err instanceof Error ? err.message : String(err ?? "");
       if (message.toLowerCase().includes("already signed in")) {
-        router.replace("/post-auth");
+        router.replace(postAuthTarget);
         return;
       }
       if (message.toLowerCase().includes("allowed values") || message.toLowerCase().includes("strategy")) {
@@ -252,5 +256,13 @@ export default function SignUpPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense fallback={<div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#1e1d1c" }}><ProfessionalLoader size={48} /></div>}>
+      <SignUpContent />
+    </Suspense>
   );
 }

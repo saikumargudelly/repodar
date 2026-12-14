@@ -16,32 +16,37 @@ jobs:
       - name: Trigger Repodar API Pipeline
         env:
           # The administrative endpoint URL.
-          # Recommended repository secrets:
-          #   - RENDER_BACKEND_URL: e.g. https://repodar-api.onrender.com
-          #   - REPODAR_ADMIN_API_KEY: your X-API-Key value
-          BACKEND_URL: ${{ secrets.RENDER_BACKEND_URL || 'https://repodar.up.railway.app' }}
+          # Required repository secrets:
+          #   - OCI_BACKEND_URL: e.g. https://api.repodar.io (falls back to legacy RENDER_BACKEND_URL if still set)
+          #   - REPODAR_ADMIN_API_KEY: your X-Admin-Key value
+          BACKEND_URL: ${{ secrets.OCI_BACKEND_URL || secrets.RENDER_BACKEND_URL }}
           API_KEY: ${{ secrets.REPODAR_ADMIN_API_KEY }}
         run: |
-          echo "=== Step 1: Wake up Render backend (cold-start safe) ==="
-          # Render free-tier instances sleep after inactivity and can take 60-90s to cold-start.
-          # We poll /health every 10s for up to 3 minutes before giving up.
-          WAKE_RETRIES=18
-          WAKE_INTERVAL=10
-          AWAKE=false
+          if [ -z "$BACKEND_URL" ]; then
+            echo "Error: OCI_BACKEND_URL secret is not configured."
+            exit 1
+          fi
 
-          for i in $(seq 1 $WAKE_RETRIES); do
-            health_status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "$BACKEND_URL/health" || echo "000")
-            echo "Wake-up attempt $i/$WAKE_RETRIES: /health returned HTTP $health_status"
+          echo "=== Step 1: Verify OCI backend health ==="
+          HEALTH_RETRIES=3
+          HEALTH_INTERVAL=5
+          HEALTHY=false
+
+          for i in $(seq 1 $HEALTH_RETRIES); do
+            health_status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$BACKEND_URL/health" || echo "000")
+            echo "Health check $i/$HEALTH_RETRIES: /health returned HTTP $health_status"
             if [ "$health_status" = "200" ]; then
-              AWAKE=true
-              echo "Backend is awake and healthy!"
+              HEALTHY=true
+              echo "Backend is healthy!"
               break
             fi
-            sleep $WAKE_INTERVAL
+            if [ "$i" -lt "$HEALTH_RETRIES" ]; then
+              sleep $HEALTH_INTERVAL
+            fi
           done
 
-          if [ "$AWAKE" = "false" ]; then
-            echo "Error: Backend did not wake up after $((WAKE_RETRIES * WAKE_INTERVAL))s. Aborting."
+          if [ "$HEALTHY" = "false" ]; then
+            echo "Error: Backend health check failed after $HEALTH_RETRIES attempts. Aborting."
             exit 1
           fi
 

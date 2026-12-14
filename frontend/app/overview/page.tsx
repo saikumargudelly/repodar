@@ -1777,7 +1777,7 @@ export default function OverviewPage() {
       .finally(() => setPrefsReady(true));
   }, [authLoaded, isReady, token]);
 
-  const { data: overview, isLoading: overviewLoading, error } = useQuery({
+  const { data: overview, isLoading: overviewLoading, error, refetch: refetchOverview } = useQuery({
     queryKey: ["overview", vertical],
     queryFn: () => api.getOverview(vertical),
   });
@@ -1835,14 +1835,13 @@ export default function OverviewPage() {
             </svg>
           </div>
           <div>
-            <h2 style={{ fontFamily: "var(--font-sans)", fontSize: "16px", fontWeight: 700, color: "var(--text-primary)", margin: "0 0 8px 0" }}>Backend Service Offline</h2>
+            <h2 style={{ fontFamily: "var(--font-sans)", fontSize: "16px", fontWeight: 700, color: "var(--text-primary)", margin: "0 0 8px 0" }}>Telemetry Temporarily Unavailable</h2>
             <p style={{ color: "var(--text-secondary)", fontSize: "13px", fontFamily: "var(--font-sans)", lineHeight: 1.6, margin: 0 }}>
-              Start the FastAPI server: <code style={{ color: "var(--accent-blue)", fontFamily: "var(--font-mono)", fontSize: "11px" }}>make dev-backend</code><br />
-              Or run first-time setup: <code style={{ color: "var(--accent-blue)", fontFamily: "var(--font-mono)", fontSize: "11px" }}>POST /admin/run-all</code> via <code style={{ color: "var(--accent-blue)", fontFamily: "var(--font-mono)", fontSize: "11px" }}>localhost:8000/docs</code>
+              {error instanceof Error ? error.message : "Could not load ecosystem metrics. The backend server may be waking up."}
             </p>
           </div>
           <button
-            onClick={() => window.location.reload()}
+            onClick={() => void refetchOverview()}
             className="btn-cyber btn-cyber-cyan"
             style={{
               padding: "8px 20px",

@@ -62,16 +62,10 @@ const CompareIcon = (
   </svg>
 );
 
-const ResearchIcon = (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="nav-icon-research">
-    <path d="M6 18h8M3 22h18M14 22a7 7 0 1 0-14 0M9 14h2M9 12a3 3 0 0 1 6 0V6" />
-    <path d="M12 2v4M11 4h2" />
-  </svg>
-);
-
-const CollectionsIcon = (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="nav-icon-collections">
-    <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
+const SearchIcon = (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="nav-icon-explore">
+    <circle cx="11" cy="11" r="8"/>
+    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
   </svg>
 );
 
@@ -105,11 +99,14 @@ const ProfileIcon = (
   </svg>
 );
 
-const NAV_ITEMS = [
+const NAV_ITEMS: Array<{ href: string; label: string; icon: React.ReactNode; badge?: { text: string; type: string } }> = [
+  { href: "/radar", label: "Breakout Radar", icon: RadarIcon },
   { href: "/overview", label: "Overview", icon: OverviewIcon },
-  { href: "/radar", label: "Radar", icon: RadarIcon },
+  { href: "/leaderboard", label: "Leaderboard", icon: LeaderboardIcon },
+  { href: "/compare", label: "Compare", icon: CompareIcon },
+  { href: "/search", label: "Search", icon: SearchIcon },
+  { href: "/weekly", label: "Weekly", icon: WeeklyIcon },
   { href: "/watchlist", label: "Watchlist", icon: WatchlistIcon },
-  { href: "/research", label: "Research", icon: ResearchIcon, badge: { text: "β", type: "dark" } },
 ];
 
 export function Sidebar() {
@@ -144,7 +141,7 @@ export function Sidebar() {
   }, [unreadCount]);
 
   // Extract user details
-  const profileName = user?.firstName ?? user?.fullName ?? "Saikumar";
+  const profileName = user?.firstName ?? user?.fullName ?? user?.username ?? "Account";
   const profileEmail = user?.primaryEmailAddress?.emailAddress ?? "";
   const profileInitials = `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase() || profileName.slice(0, 2).toUpperCase();
 
@@ -508,9 +505,9 @@ export function Sidebar() {
                 Org Scanner
               </Link>
 
-              {/* WeeklySnapshots Link */}
+              {/* Early Radar Link */}
               <Link
-                href="/weekly"
+                href="/early-radar"
                 onClick={() => setMoreToolsMenuOpen(false)}
                 style={{
                   display: "flex",
@@ -518,46 +515,20 @@ export function Sidebar() {
                   gap: "10px",
                   padding: "10px 14px",
                   color: "var(--text-primary)",
-                  background: pathname === "/weekly" ? "var(--bg-elevated)" : "transparent",
+                  background: pathname === "/early-radar" ? "var(--bg-elevated)" : "transparent",
                   textDecoration: "none",
                   fontFamily: "var(--font-sans)",
                   fontSize: "13px",
                   fontWeight: 500,
                   transition: "background 0.12s",
                 }}
-                onMouseEnter={(e) => { if (pathname !== "/weekly") (e.currentTarget as HTMLElement).style.background = "var(--bg-elevated)"; }}
-                onMouseLeave={(e) => { if (pathname !== "/weekly") (e.currentTarget as HTMLElement).style.background = "transparent"; }}
+                onMouseEnter={(e) => { if (pathname !== "/early-radar") (e.currentTarget as HTMLElement).style.background = "var(--bg-elevated)"; }}
+                onMouseLeave={(e) => { if (pathname !== "/early-radar") (e.currentTarget as HTMLElement).style.background = "transparent"; }}
               >
                 <span style={{ display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
-                  {WeeklyIcon}
+                  {RadarIcon}
                 </span>
-                Weekly Digests
-              </Link>
-
-              {/* Collections Link */}
-              <Link
-                href="/collections"
-                onClick={() => setMoreToolsMenuOpen(false)}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  padding: "10px 14px",
-                  color: "var(--text-primary)",
-                  background: pathname === "/collections" ? "var(--bg-elevated)" : "transparent",
-                  textDecoration: "none",
-                  fontFamily: "var(--font-sans)",
-                  fontSize: "13px",
-                  fontWeight: 500,
-                  transition: "background 0.12s",
-                }}
-                onMouseEnter={(e) => { if (pathname !== "/collections") (e.currentTarget as HTMLElement).style.background = "var(--bg-elevated)"; }}
-                onMouseLeave={(e) => { if (pathname !== "/collections") (e.currentTarget as HTMLElement).style.background = "transparent"; }}
-              >
-                <span style={{ display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
-                  {CollectionsIcon}
-                </span>
-                Collections
+                Early Radar
               </Link>
             </div>
           )}
@@ -864,12 +835,6 @@ export function Sidebar() {
           animation: compare-bars 0.6s ease-in-out infinite;
           transform-origin: bottom;
         }
-        .sidebar-nav-link:hover .nav-icon-research {
-          animation: research-float 0.8s ease-in-out infinite;
-        }
-        .sidebar-nav-link:hover .nav-icon-collections {
-          animation: collections-bookmark 0.6s ease-in-out infinite;
-        }
         .sidebar-nav-link:hover .nav-icon-watchlist {
           animation: watchlist-eye 0.7s ease-in-out infinite;
         }
@@ -903,14 +868,6 @@ export function Sidebar() {
         @keyframes compare-bars {
           0%, 100% { transform: scaleY(1); }
           50% { transform: scaleY(1.25); }
-        }
-        @keyframes research-float {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-2px) rotate(-3deg); }
-        }
-        @keyframes collections-bookmark {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.15) rotate(-5deg); }
         }
         @keyframes watchlist-eye {
           0%, 100% { transform: scale(1); }

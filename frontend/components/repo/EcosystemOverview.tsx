@@ -494,12 +494,14 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
         <div 
           className="panel card-pad" 
           style={{ 
-            borderLeft: "3px solid var(--accent-blue)", 
             background: "rgba(38, 37, 36, 0.2)",
             backdropFilter: "blur(12px)",
             WebkitBackdropFilter: "blur(12px)",
-            border: "1px solid var(--border)",
+            borderTop: "1px solid var(--border)",
+            borderRight: "1px solid var(--border)",
+            borderBottom: "1px solid var(--border)",
             borderLeftWidth: "3px",
+            borderLeftStyle: "solid",
             borderLeftColor: "var(--accent-blue)",
             borderRadius: "8px",
             padding: "20px 24px",

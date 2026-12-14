@@ -256,6 +256,17 @@ async def fetch_repo_metrics(
     """
     since_map = since_map or {}
     results = {}
+    rate_limit_hit = asyncio.Event()
+    rate_limit_detail: Optional[str] = None
+
+    def _format_rate_limit(headers, reason: str) -> str:
+        reset = headers.get("X-RateLimit-Reset", "unknown")
+        retry_after = headers.get("Retry-After", "none")
+        remaining = headers.get("X-RateLimit-Remaining", "unknown")
+        return (
+            f"{reason} (X-RateLimit-Remaining={remaining}, "
+            f"X-RateLimit-Reset={reset}, Retry-After={retry_after})"
+        )
 
     async with aiohttp.ClientSession() as session:
         # ── GraphQL batch (chunks of 15 to avoid query size limits & timeouts) ──
@@ -263,21 +274,41 @@ async def fetch_repo_metrics(
         graphql_sem = asyncio.Semaphore(2)
 
         async def fetch_one_chunk(chunk):
+            nonlocal rate_limit_detail
+            if rate_limit_hit.is_set():
+                return chunk, {}
             query = _build_graphql_query(chunk, since_map)
             try:
                 async with graphql_sem:
+                    if rate_limit_hit.is_set():
+                        return chunk, {}
                     async with session.post(
                         GRAPHQL_URL,
                         json={"query": query},
                         headers=HEADERS,
                         timeout=aiohttp.ClientTimeout(total=30),
                     ) as resp:
+                        if resp.status in (403, 429):
+                            detail = _format_rate_limit(resp.headers, f"HTTP {resp.status}")
+                            rate_limit_detail = rate_limit_detail or detail
+                            rate_limit_hit.set()
+                            logger.warning(f"GitHub GraphQL rate limited: {detail}. Aborting batch without REST fallback.")
+                            return chunk, {}
                         if resp.status == 200:
                             payload = await resp.json()
+                            errors = payload.get("errors") or []
+                            for err in errors:
+                                err_type = (err.get("type") or "").upper()
+                                err_msg = (err.get("message") or "").lower()
+                                if err_type == "RATE_LIMITED" or "rate limit" in err_msg:
+                                    detail = _format_rate_limit(resp.headers, f"GraphQL {err_type or 'RATE_LIMITED'}")
+                                    rate_limit_detail = rate_limit_detail or detail
+                                    rate_limit_hit.set()
+                                    logger.warning(f"GitHub GraphQL rate limited: {detail}. Aborting batch without REST fallback.")
+                                    return chunk, {}
                             return chunk, payload.get("data", {}) or {}
-                        else:
-                            logger.warning(f"GraphQL chunk failed: HTTP {resp.status}")
-                            return chunk, {}
+                        logger.warning(f"GraphQL chunk failed: HTTP {resp.status}")
+                        return chunk, {}
             except Exception as e:
                 logger.warning(f"GraphQL request error: {e}")
                 return chunk, {}
@@ -287,6 +318,12 @@ async def fetch_repo_metrics(
 
         # Fetch GraphQL chunks concurrently
         chunk_results = await asyncio.gather(*[fetch_one_chunk(c) for c in chunks])
+
+        if rate_limit_hit.is_set():
+            logger.warning(
+                f"Halting fetch_repo_metrics batch cleanly due to GitHub rate limiting: {rate_limit_detail}"
+            )
+            return []
 
         # Parse GraphQL results
         for chunk, graphql_data in chunk_results:
@@ -321,6 +358,8 @@ async def fetch_repo_metrics(
         sem = asyncio.Semaphore(15)
 
         async def enrich_repo_rest_data(repo):
+            if rate_limit_hit.is_set():
+                return
             repo_id = repo["id"]
             owner = repo["owner"]
             name = repo["name"]

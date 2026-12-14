@@ -172,10 +172,14 @@ export function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProps) {
             {/* Navigation Actions */}
             <Command.Group heading="Navigation" style={{ color: "var(--text-muted)", fontSize: "11px", fontWeight: 600, padding: "8px 12px 4px" }}>
               {[
+                { href: "/radar", label: "Go to Breakout Radar" },
                 { href: "/overview", label: "Go to Overview" },
-                { href: "/radar", label: "Go to Radar Feed" },
+                { href: "/leaderboard", label: "Go to Leaderboard" },
+                { href: "/compare", label: "Go to Compare" },
+                { href: "/search", label: "Go to Search" },
+                { href: "/weekly", label: "Go to Weekly Digest" },
                 { href: "/watchlist", label: "Go to Watchlist" },
-                { href: "/research", label: "Go to Research Labs" },
+                { href: "/orgs", label: "Go to Org Scanner" },
                 { href: "/profile", label: "Go to Profile Settings" },
               ].map((link) => (
                 <Command.Item

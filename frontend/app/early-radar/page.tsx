@@ -190,10 +190,13 @@ export default function EarlyRadarPage() {
       )}
 
       {error && (
-        <div className="panel" style={{ border: "1px solid var(--pink)", textAlign: "center", marginBottom: "14px" }}>
+        <div className="panel" style={{ border: "1px solid var(--pink)", textAlign: "center", marginBottom: "14px", padding: "20px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
           <span style={{ color: "var(--pink)", fontSize: "12px" }}>
-            ✕ Failed to load data — backend may still be indexing
+            ✕ {error instanceof Error ? error.message : "Failed to load data — backend may still be starting up"}
           </span>
+          <button onClick={() => void refetch()} className="btn-cyber btn-cyber-cyan" style={{ padding: "6px 14px", fontSize: "11px" }}>
+            Retry
+          </button>
         </div>
       )}
 

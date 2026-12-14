@@ -14,6 +14,7 @@ from fastapi_cache.decorator import cache
 
 from app.database import get_db
 from app.models import Repository, DailyMetric, ComputedMetric, TrendAlert, CategoryMetricDaily
+from app.routers.admin import require_admin_key
 from app.services.scoring import compute_category_growth
 
 
@@ -137,6 +138,7 @@ class OverviewResponse(BaseModel):
     total_repos: int          # active repos only (is_active=True)
     discovered_repos: int     # subset that were auto-discovered (not from seed)
     healthy_repos: int        # total active repos with sustainability_label == GREEN
+    digest_enabled: bool = False
     top_breakout: List[BreakoutRepo]
     sustainability_ranking: List[SustainabilityEntry]
     category_growth: List[CategoryMetrics]
@@ -668,11 +670,15 @@ def get_overview(
     discovered_repos = discovered_q.count()
     healthy_repos = healthy_q.count()
 
+    from app.services.email_service import validate_email_config
+    digest_enabled, _ = validate_email_config()
+
     return OverviewResponse(
         as_of=latest_date.isoformat(),
         total_repos=total_repos,
         discovered_repos=discovered_repos,
         healthy_repos=healthy_repos,
+        digest_enabled=digest_enabled,
         top_breakout=breakout_detected[:10],
         sustainability_ranking=sustain_scored[:20],
         category_growth=cat_metrics,
@@ -1908,7 +1914,7 @@ async def get_language_radar(
     return result
 
 
-@router.get("/debug-db")
+@router.get("/debug-db", dependencies=[Depends(require_admin_key)])
 def debug_db(db: Session = Depends(get_db)):
     from app.models import Repository, DailyMetric, ComputedMetric
     from datetime import date
@@ -1945,7 +1951,7 @@ def debug_db(db: Session = Depends(get_db)):
     }
 
 
-@router.get("/logs")
+@router.get("/logs", dependencies=[Depends(require_admin_key)])
 def get_logs():
     import os
     log_path = "./pipeline.log"

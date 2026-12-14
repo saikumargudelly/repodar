@@ -12,13 +12,13 @@ import secrets
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.subscriber import Subscriber
-from app.services.email_service import FRONTEND_URL, send_email
+from app.services.email_service import FRONTEND_URL, send_email, validate_email_config
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Subscriptions"])
@@ -43,14 +43,26 @@ class SubscribeResponse(BaseModel):
 # ─── Endpoints ───────────────────────────────────────────────────────────────
 
 @router.post("/subscribe", response_model=SubscribeResponse)
-def subscribe(body: SubscribeBody, db: Session = Depends(get_db)):
+def subscribe(
+    body: SubscribeBody,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     """Add a subscriber. Sends a confirmation email with a one-click link."""
+    email_ok, email_err = validate_email_config()
+    if not email_ok:
+        logger.error("POST /subscribe unavailable: %s", email_err)
+        raise HTTPException(status_code=503, detail="Digest emails are temporarily unavailable")
+
     existing = db.query(Subscriber).filter_by(email=body.email).first()
     if existing:
         if existing.is_confirmed:
             return SubscribeResponse(message="Already subscribed.", confirmed=True)
+        if not existing.confirm_token:
+            existing.confirm_token = secrets.token_urlsafe(32)
+            db.commit()
         # Resend confirmation
-        _dispatch_confirmation(existing)
+        background_tasks.add_task(_dispatch_confirmation, existing.email, existing.confirm_token)
         return SubscribeResponse(message="Confirmation email resent.", confirmed=False)
 
     confirm_token = secrets.token_urlsafe(32)
@@ -66,19 +78,21 @@ def subscribe(body: SubscribeBody, db: Session = Depends(get_db)):
     db.add(sub)
     db.commit()
     db.refresh(sub)
-    _dispatch_confirmation(sub)
+    background_tasks.add_task(_dispatch_confirmation, sub.email, sub.confirm_token)
     return SubscribeResponse(message="Check your inbox to confirm your subscription.", confirmed=False)
 
 
-def _dispatch_confirmation(sub: Subscriber):
-    confirm_url = f"{FRONTEND_URL}/subscribe/confirm?token={sub.confirm_token}"
+async def _dispatch_confirmation(email: str, confirm_token: str):
+    confirm_url = f"{FRONTEND_URL}/subscribe/confirm?token={confirm_token}"
     html = f"""
     <h2>Confirm your Repodar digest subscription</h2>
     <p>You asked to receive the weekly Repodar AI/ML momentum digest.</p>
     <p><a href="{confirm_url}" style="background:#00e5ff;color:#000;padding:10px 20px;text-decoration:none;border-radius:4px;">Confirm subscription</a></p>
     <p style="color:#888;font-size:12px;">If you did not sign up, ignore this email.</p>
     """
-    send_email(sub.email, "Confirm your Repodar digest subscription", html)
+    ok, err = await send_email(email, "Confirm your Repodar digest subscription", html)
+    if not ok:
+        logger.warning("Failed to send confirmation email to %s: %s", email, err)
 
 
 @router.get("/subscribe/confirm")
