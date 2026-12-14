@@ -19,6 +19,10 @@ class ComputedMetric(Base):
         Index('ix_computed_metrics_repo_date', 'repo_id', 'date'),
         Index('ix_computed_metrics_date_trend', 'date', 'trend_score'),
         Index('ix_computed_metrics_date_sust', 'date', 'sustainability_score'),
+        Index('ix_computed_metrics_date_vel7', 'date', 'star_velocity_7d'),
+        Index('ix_computed_metrics_date_vel30', 'date', 'star_velocity_30d'),
+        Index('ix_computed_metrics_date_accel', 'date', 'acceleration', 'star_velocity_7d', 'trend_score'),
+        Index('ix_computed_metrics_computed_at', 'computed_at'),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

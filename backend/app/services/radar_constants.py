@@ -57,13 +57,26 @@ def resolve_vertical_categories(vertical: Optional[str]) -> Optional[list[str]]:
     return VERTICAL_CATEGORY_MAP.get(vertical)
 
 
-def vertical_filter_clause(repo_model, vertical: Optional[str], include_categories_json: bool = False):
+def vertical_filter_clause(
+    repo_model,
+    vertical: Optional[str],
+    include_categories_json: bool = False,
+    dialect_name: Optional[str] = None,
+):
     """Build SQLAlchemy filter expression for a vertical slug, or None if unfiltered."""
     cats = resolve_vertical_categories(vertical)
     if not cats:
         return None
     if not include_categories_json:
         return repo_model.category.in_(cats)
+    if dialect_name == "postgresql":
+        from sqlalchemy import cast, func
+        from sqlalchemy.dialects.postgresql import JSONB, array
+
+        return or_(
+            repo_model.category.in_(cats),
+            func.jsonb_exists_any(cast(repo_model.categories, JSONB), array(cats)),
+        )
     return or_(
         repo_model.category.in_(cats),
         *[repo_model.categories.cast(String).ilike(f'%"{c}"%') for c in cats],

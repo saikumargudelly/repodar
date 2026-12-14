@@ -71,6 +71,7 @@ class CategoryMetricDaily(Base):
     __table_args__ = (
         UniqueConstraint("date", "category", "period_days", name="uq_category_metrics_date_cat_period"),
         Index("ix_category_metrics_date_period", "date", "period_days"),
+        Index("ix_category_metrics_daily_computed_at", "computed_at"),
     )
 
     def __repr__(self):

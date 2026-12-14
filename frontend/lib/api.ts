@@ -14,7 +14,9 @@ import {
 const BASE = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8000").replace(/\/+$/, "");
 
 const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes client-side session cache
+const MEMORY_CACHE_MAX_ENTRIES = 128;
 
+const memoryResponseCache = new Map<string, { value: unknown; timestamp: number }>();
 const activeRequests = new Map<string, Promise<any>>();
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -35,18 +37,21 @@ async function apiFetch<T>(path: string, options?: RequestInit, retries = 2): Pr
   }
 
   // 2. Client-side mutation cache clearing
-  if (method !== "GET" && typeof window !== "undefined") {
-    try {
-      const keys = Object.keys(sessionStorage);
-      for (const key of keys) {
-        if (key.startsWith("repodar_api_cache:")) {
-          sessionStorage.removeItem(key);
+  if (method !== "GET") {
+    memoryResponseCache.clear();
+    if (typeof window !== "undefined") {
+      try {
+        const keys = Object.keys(sessionStorage);
+        for (const key of keys) {
+          if (key.startsWith("repodar_api_cache:")) {
+            sessionStorage.removeItem(key);
+          }
         }
-      }
-    } catch { /* ignore */ }
+      } catch { /* ignore */ }
+    }
   }
 
-  // 3. Client-side cache check for GET requests
+  // 3. Client-side cache check for GET requests (in-memory Map first, then sessionStorage)
   const isCacheable = method === "GET" && (
     path.startsWith("/dashboard/") ||
     path.startsWith("/topics") ||
@@ -58,16 +63,26 @@ async function apiFetch<T>(path: string, options?: RequestInit, retries = 2): Pr
 
   const cacheKey = `repodar_api_cache:${path}`;
 
-  if (isCacheable && typeof window !== "undefined") {
-    try {
-      const cached = sessionStorage.getItem(cacheKey);
-      if (cached) {
-        const { value, timestamp } = JSON.parse(cached);
-        if (Date.now() - timestamp < CACHE_TTL_MS) {
-          return value as T;
-        }
+  if (isCacheable) {
+    const memHit = memoryResponseCache.get(cacheKey);
+    if (memHit) {
+      if (Date.now() - memHit.timestamp < CACHE_TTL_MS) {
+        return memHit.value as T;
       }
-    } catch { /* ignore */ }
+      memoryResponseCache.delete(cacheKey);
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const cached = sessionStorage.getItem(cacheKey);
+        if (cached) {
+          const { value, timestamp } = JSON.parse(cached);
+          if (Date.now() - timestamp < CACHE_TTL_MS) {
+            memoryResponseCache.set(cacheKey, { value, timestamp });
+            return value as T;
+          }
+        }
+      } catch { /* ignore */ }
+    }
   }
 
   // 4. Request Deduplication Key (Method + URL + QueryParams + Authenticated User Context)
@@ -203,13 +218,23 @@ async function apiFetch<T>(path: string, options?: RequestInit, retries = 2): Pr
 
   const result = await fetchPromise;
 
-  if (isCacheable && typeof window !== "undefined") {
-    try {
-      sessionStorage.setItem(cacheKey, JSON.stringify({
-        value: result,
-        timestamp: Date.now(),
-      }));
-    } catch { /* ignore */ }
+  if (isCacheable) {
+    const nowTs = Date.now();
+    if (memoryResponseCache.size >= MEMORY_CACHE_MAX_ENTRIES) {
+      const oldestKey = memoryResponseCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        memoryResponseCache.delete(oldestKey);
+      }
+    }
+    memoryResponseCache.set(cacheKey, { value: result, timestamp: nowTs });
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify({
+          value: result,
+          timestamp: nowTs,
+        }));
+      } catch { /* ignore */ }
+    }
   }
 
   return result;

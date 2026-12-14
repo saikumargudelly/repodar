@@ -1,13 +1,15 @@
 import json
 import math
 import asyncio
+import threading
+import time as _time
 from enum import Enum
 from typing import Callable, List, Optional
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_, String, case
+from sqlalchemy import func, or_, String, case, select, text
 from pydantic import BaseModel, Field
 from fastapi_cache.decorator import cache
 
@@ -29,10 +31,72 @@ from app.services.radar_constants import (
 
 
 
+_TELEMETRY_META_TTL_S = 60.0
+_telemetry_meta_lock = threading.Lock()
+_telemetry_meta_cache: dict[int, tuple[float, date, Optional[datetime], Optional[str]]] = {}
+
+
+def clear_telemetry_caches() -> None:
+    """Clear in-process telemetry metadata cache (called after pipeline sync)."""
+    with _telemetry_meta_lock:
+        _telemetry_meta_cache.clear()
+
+
+def _is_ephemeral_sqlite(db: Session) -> bool:
+    try:
+        bind = db.get_bind()
+        if bind is None:
+            return True
+        return bind.dialect.name == "sqlite" and bind.url.database in (None, "", ":memory:")
+    except Exception:
+        return True
+
+
+def _fetch_telemetry_meta(db: Session) -> tuple[date, Optional[datetime], Optional[str]]:
+    """
+    Fetch (latest_scored_date, max_dm_captured_at, as_of_iso_or_none) in ONE
+    indexed SQL round-trip using ORDER BY ... DESC LIMIT 1 scalar subqueries,
+    cached in-process for 60s on persistent databases.
+    """
+    use_cache = not _is_ephemeral_sqlite(db)
+    cache_key = id(db.get_bind()) if use_cache else 0
+    if use_cache:
+        now_mono = _time.monotonic()
+        with _telemetry_meta_lock:
+            cached = _telemetry_meta_cache.get(cache_key)
+            if cached and (now_mono - cached[0]) < _TELEMETRY_META_TTL_S:
+                return cached[1], cached[2], cached[3]
+
+    dm_q = db.query(DailyMetric.captured_at).order_by(DailyMetric.captured_at.desc()).limit(1).scalar_subquery()
+    cm_q = db.query(ComputedMetric.computed_at).order_by(ComputedMetric.computed_at.desc()).limit(1).scalar_subquery()
+    cat_q = db.query(CategoryMetricDaily.computed_at).order_by(CategoryMetricDaily.computed_at.desc()).limit(1).scalar_subquery()
+    repo_q = (
+        db.query(Repository.last_fetched_at)
+        .filter(Repository.last_fetched_at.isnot(None))
+        .order_by(Repository.last_fetched_at.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    cm_date_q = db.query(ComputedMetric.date).order_by(ComputedMetric.date.desc()).limit(1).scalar_subquery()
+
+    row = db.query(dm_q, cm_q, cat_q, repo_q, cm_date_q).first()
+    dm_dt, cm_dt, cat_dt, repo_dt, scored_date_val = row if row else (None, None, None, None, None)
+
+    latest_date = scored_date_val if scored_date_val else date.today()
+    max_dm_dt = _to_utc_naive(dm_dt)
+    candidates = [norm for raw_dt in (dm_dt, cm_dt, cat_dt, repo_dt) if (norm := _to_utc_naive(raw_dt)) is not None]
+    as_of_iso = max(candidates).strftime("%Y-%m-%dT%H:%M:%SZ") if candidates else None
+
+    if use_cache:
+        with _telemetry_meta_lock:
+            _telemetry_meta_cache[cache_key] = (_time.monotonic(), latest_date, max_dm_dt, as_of_iso)
+
+    return latest_date, max_dm_dt, as_of_iso
+
+
 def _latest_scored_date(db: Session) -> date:
     """Return the most recent date that has computed_metrics rows, falling back to today."""
-    result = db.query(func.max(ComputedMetric.date)).scalar()
-    return result if result else date.today()
+    return _fetch_telemetry_meta(db)[0]
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -66,19 +130,10 @@ def _to_utc_naive(dt: Optional[datetime]) -> Optional[datetime]:
 
 def _latest_telemetry_timestamp(db: Session, fallback_date: Optional[date] = None) -> str:
     """Return the latest actual ingestion/scoring/category timestamp across telemetry tables."""
-    candidates: list[datetime] = []
-    for raw_dt in (
-        db.query(func.max(DailyMetric.captured_at)).scalar(),
-        db.query(func.max(ComputedMetric.computed_at)).scalar(),
-        db.query(func.max(CategoryMetricDaily.computed_at)).scalar(),
-        db.query(func.max(Repository.last_fetched_at)).scalar(),
-    ):
-        norm = _to_utc_naive(raw_dt)
-        if norm is not None:
-            candidates.append(norm)
-    if candidates:
-        return max(candidates).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return (fallback_date or _latest_scored_date(db)).isoformat()
+    latest_date, _, as_of_iso = _fetch_telemetry_meta(db)
+    if as_of_iso is not None:
+        return as_of_iso
+    return (fallback_date or latest_date).isoformat()
 
 
 def _compute_effective_age_days(
@@ -166,14 +221,68 @@ def _effective_stars_expr(latest_dm_subq):
     )
 
 
+def _correlated_effective_stars_expr(db: Session):
+    """
+    Prefer Repository.stars_snapshot when positive; only execute the correlated
+    indexed DailyMetric lookup when stars_snapshot <= 0 (short-circuited by CASE).
+    """
+    latest_dm_stars_correl = (
+        db.query(DailyMetric.stars)
+        .filter(DailyMetric.repo_id == Repository.id)
+        .order_by(DailyMetric.captured_at.desc())
+        .limit(1)
+        .correlate(Repository)
+        .scalar_subquery()
+    )
+    return case(
+        (func.coalesce(Repository.stars_snapshot, 0) > 0, Repository.stars_snapshot),
+        else_=func.coalesce(latest_dm_stars_correl, 0),
+    )
+
+
+def _summarize_daily_points(
+    raw_points: list[tuple[object, int, int, Optional[int]]],
+) -> tuple[list[tuple], list[int], Optional[int]]:
+    """
+    Compute (series_newest_first, daily_deltas_7d, new_contributors_7d) from
+    newest-first (captured_at, stars, daily_star_delta, contributors) tuples.
+    """
+    series: list[tuple] = []
+    deltas_raw: list[tuple[int, int]] = []
+    contribs: list[int] = []
+    for captured_at, stars_val, delta_val, contrib_val in raw_points:
+        stars_int = int(stars_val or 0)
+        series.append((captured_at, stars_int))
+        deltas_raw.append((stars_int, int(delta_val or 0)))
+        if contrib_val is not None:
+            contribs.append(int(contrib_val))
+
+    chrono = list(reversed(deltas_raw))[-7:]
+    deltas: list[int] = []
+    for idx, (s_val, d_val) in enumerate(chrono):
+        if d_val > 0:
+            deltas.append(d_val)
+        elif idx > 0 and s_val > chrono[idx - 1][0]:
+            deltas.append(s_val - chrono[idx - 1][0])
+        else:
+            deltas.append(0)
+    if len(deltas) < 7:
+        deltas = ([0] * (7 - len(deltas))) + deltas
+
+    window_c = contribs[:7]
+    new_contrib = max(window_c[0] - window_c[-1], 0) if len(window_c) >= 2 else None
+    return series, deltas, new_contrib
+
+
 def _fetch_batched_daily_telemetry(
     db: Session,
     repo_ids: list[str],
     points: int = 14,
+    cutoff_dt: Optional[datetime] = None,
 ) -> tuple[dict[str, list[tuple]], dict[str, str], dict[str, list[int]], dict[str, Optional[int]]]:
     """
     Fetch up to `points` most recent DailyMetric rows per repo_id in ONE batched query
-    (using WHERE repo_id IN (...) and a window row_number), avoiding any N+1 queries.
+    (bounded by repo_id IN (...) and captured_at >= cutoff_dt), avoiding any N+1 queries.
     """
     from collections import defaultdict
 
@@ -185,7 +294,7 @@ def _fetch_batched_daily_telemetry(
         order_by=DailyMetric.captured_at.desc(),
     ).label("rn")
 
-    ranked_subq = (
+    base_dm = (
         db.query(
             DailyMetric.repo_id.label("repo_id"),
             DailyMetric.captured_at.label("captured_at"),
@@ -196,8 +305,10 @@ def _fetch_batched_daily_telemetry(
             rn,
         )
         .filter(DailyMetric.repo_id.in_(repo_ids))
-        .subquery()
     )
+    if cutoff_dt is not None:
+        base_dm = base_dm.filter(DailyMetric.captured_at >= cutoff_dt)
+    ranked_subq = base_dm.subquery()
 
     rows = (
         db.query(
@@ -213,48 +324,25 @@ def _fetch_batched_daily_telemetry(
         .all()
     )
 
-    series_by_repo: dict[str, list[tuple]] = defaultdict(list)
-    deltas_raw_by_repo: dict[str, list[tuple[int, int]]] = defaultdict(list)
-    contribs_by_repo: dict[str, list[int]] = defaultdict(list)
+    raw_by_repo: dict[str, list[tuple[object, int, int, Optional[int]]]] = defaultdict(list)
     fallback_lang: dict[str, str] = {}
     for repo_id, captured_at, stars_val, delta_val, contrib_val, lang_breakdown in rows:
-        stars_int = int(stars_val or 0)
-        series_by_repo[repo_id].append((captured_at, stars_int))
-        deltas_raw_by_repo[repo_id].append((stars_int, int(delta_val or 0)))
-        if contrib_val is not None:
-            contribs_by_repo[repo_id].append(int(contrib_val))
+        raw_by_repo[repo_id].append((captured_at, int(stars_val or 0), int(delta_val or 0), contrib_val))
         if repo_id not in fallback_lang:
             extracted = _extract_primary_language(None, lang_breakdown)
             if extracted:
                 fallback_lang[repo_id] = extracted
 
+    series_by_repo: dict[str, list[tuple]] = {}
     daily_deltas_by_repo: dict[str, list[int]] = {}
-    for repo_id, raw_list in deltas_raw_by_repo.items():
-        # raw_list is newest -> oldest; reverse to oldest -> newest and take last 7
-        chrono = list(reversed(raw_list))[-7:]
-        deltas: list[int] = []
-        for idx, (s_val, d_val) in enumerate(chrono):
-            if d_val > 0:
-                deltas.append(d_val)
-            elif idx > 0 and s_val > chrono[idx - 1][0]:
-                deltas.append(s_val - chrono[idx - 1][0])
-            else:
-                deltas.append(0)
-        if len(deltas) < 7:
-            deltas = ([0] * (7 - len(deltas))) + deltas
-        daily_deltas_by_repo[repo_id] = deltas
-
     new_contributors_7d: dict[str, Optional[int]] = {}
-    for repo_id, c_list in contribs_by_repo.items():
-        # c_list is newest -> oldest
-        window_c = c_list[:7]
-        if len(window_c) >= 2:
-            diff = window_c[0] - window_c[-1]
-            new_contributors_7d[repo_id] = max(diff, 0)
-        else:
-            new_contributors_7d[repo_id] = None
+    for repo_id, raw_pts in raw_by_repo.items():
+        series, deltas, new_contrib = _summarize_daily_points(raw_pts)
+        series_by_repo[repo_id] = series
+        daily_deltas_by_repo[repo_id] = deltas
+        new_contributors_7d[repo_id] = new_contrib
 
-    return dict(series_by_repo), fallback_lang, daily_deltas_by_repo, new_contributors_7d
+    return series_by_repo, fallback_lang, daily_deltas_by_repo, new_contributors_7d
 
 
 def _fetch_batched_latest_releases(
@@ -822,7 +910,8 @@ def get_overview(
         .filter(ComputedMetric.date == latest_date)
         .filter(ComputedMetric.trend_score > 0)
     )
-    if (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True)) is not None:
+    dialect_name = db.bind.dialect.name if db.bind else None
+    if (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True, dialect_name=dialect_name)) is not None:
         breakout_q = breakout_q.filter(v_clause)
     breakout_rows = breakout_q.order_by(ComputedMetric.trend_score.desc()).limit(10).all()
 
@@ -941,7 +1030,7 @@ def _radar_cache_key_builder(
 
 
 @router.get("/radar", response_model=List[RadarRepo])
-@cache(expire=300, namespace="dashboard", key_builder=_radar_cache_key_builder)
+@cache(expire=180, namespace="dashboard", key_builder=_radar_cache_key_builder)
 async def get_breakout_radar(
     new_only: bool = Query(False, description="Only repos younger than 180 days"),
     stage: str = Query("all", description="Signal stage: all | breakout | early"),
@@ -974,61 +1063,70 @@ async def get_breakout_radar(
     if not isinstance(q, str):
         q = None
 
-    latest_date = await asyncio.to_thread(_latest_scored_date, db)
-    subq = _latest_metric_subquery(db, latest_date)
-    latest_dm_subq = _latest_daily_stars_subquery(db)
-    effective_stars_expr = _effective_stars_expr(latest_dm_subq)
+    latest_date, max_dm_dt, as_of_iso = await asyncio.to_thread(_fetch_telemetry_meta, db)
+    updated_at_ts = as_of_iso or latest_date.isoformat()
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    cutoff_dt = (max_dm_dt or now_utc) - timedelta(days=21)
 
-    query = (
-        db.query(
-            Repository.id,
-            Repository.owner,
-            Repository.name,
-            Repository.category,
-            Repository.categories,
-            Repository.github_url,
-            Repository.description,
-            Repository.github_created_at,
-            Repository.age_days,
-            Repository.last_fetched_at,
-            effective_stars_expr.label("effective_stars"),
-            Repository.topics,
-            Repository.primary_language,
-            subq.c.trend_score,
-            subq.c.acceleration,
-            subq.c.star_velocity_7d,
-            subq.c.star_velocity_30d,
-            subq.c.contributor_growth_rate,
-            subq.c.sustainability_score,
-            subq.c.sustainability_label,
-        )
-        .outerjoin(subq, Repository.id == subq.c.repo_id)
-        .outerjoin(latest_dm_subq, Repository.id == latest_dm_subq.c.repo_id)
-        .filter(Repository.is_active == True)  # noqa: E712
-        .filter(effective_stars_expr > 0)
-    )
+    dialect_name = db.bind.dialect.name if db.bind else None
+    subq = _latest_metric_subquery(db, latest_date)
+    effective_stars_expr = _correlated_effective_stars_expr(db)
 
     stage_norm = stage.strip().lower()
+    base_query = db.query(
+        Repository.id.label("id"),
+        Repository.owner.label("owner"),
+        Repository.name.label("name"),
+        Repository.category.label("category"),
+        Repository.categories.label("categories"),
+        Repository.github_url.label("github_url"),
+        Repository.description.label("description"),
+        Repository.github_created_at.label("github_created_at"),
+        Repository.age_days.label("age_days"),
+        Repository.last_fetched_at.label("last_fetched_at"),
+        effective_stars_expr.label("effective_stars"),
+        Repository.topics.label("topics"),
+        Repository.primary_language.label("primary_language"),
+        subq.c.trend_score.label("trend_score"),
+        subq.c.acceleration.label("acceleration"),
+        subq.c.star_velocity_7d.label("star_velocity_7d"),
+        subq.c.star_velocity_30d.label("star_velocity_30d"),
+        subq.c.contributor_growth_rate.label("contributor_growth_rate"),
+        subq.c.sustainability_score.label("sustainability_score"),
+        subq.c.sustainability_label.label("sustainability_label"),
+    )
+    if stage_norm in ("early", "breakout"):
+        base_query = base_query.join(subq, Repository.id == subq.c.repo_id)
+    else:
+        base_query = base_query.outerjoin(subq, Repository.id == subq.c.repo_id)
+
+    query = base_query.filter(Repository.is_active == True)  # noqa: E712
+
     if stage_norm == "early":
         query = query.filter(
+            Repository.stars_snapshot < 1000,
+            effective_stars_expr > 0,
             effective_stars_expr < 1000,
             or_(
-                func.coalesce(subq.c.star_velocity_7d, 0) > 0,
-                func.coalesce(subq.c.acceleration, 0) > 0,
-                func.coalesce(subq.c.trend_score, 0) > 0,
+                subq.c.star_velocity_7d > 0,
+                subq.c.acceleration > 0,
+                subq.c.trend_score > 0,
             ),
         )
     elif stage_norm == "breakout":
         query = query.filter(
+            effective_stars_expr > 0,
             or_(
-                func.coalesce(subq.c.acceleration, 0) > 0,
-                func.coalesce(subq.c.trend_score, 0) > 0,
-                func.coalesce(subq.c.star_velocity_7d, 0) > 0,
+                subq.c.acceleration > 0,
+                subq.c.trend_score > 0,
+                subq.c.star_velocity_7d > 0,
             ),
         )
+    else:
+        query = query.filter(effective_stars_expr > 0)
 
     if new_only:
-        cutoff_180d = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=180)
+        cutoff_180d = now_utc - timedelta(days=180)
         query = query.filter(
             or_(
                 Repository.github_created_at >= cutoff_180d,
@@ -1054,7 +1152,7 @@ async def get_breakout_radar(
                 Repository.categories.cast(String).ilike(f"%{cat_clean}%"),
             )
         )
-    elif (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True)) is not None:
+    elif (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True, dialect_name=dialect_name)) is not None:
         query = query.filter(v_clause)
 
     # Dynamic sorting
@@ -1088,38 +1186,158 @@ async def get_breakout_radar(
 
     query = query.order_by(effective_stars_expr.desc().nulls_last())
 
-    fetch_cap = max(limit * 2, 120) if sort_by == "breakout_score" else max(limit * 2, 60)
-    rows = await asyncio.to_thread(query.limit(fetch_cap).all)
+    fetch_cap = min(max(limit * 2, 60), 150) if limit <= 150 else min(limit, 200)
 
-    # Dedupe by canonical owner/name AND by (name, effective_stars, description)
-    # to collapse renamed-org/forked collisions (e.g. ducklelabs/duckle vs slothflow/duckle).
-    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
-    deduped_rows: dict[str, tuple] = {}
-    seen_fingerprints: set[tuple[str, int, str]] = set()
-    for row in rows:
-        key = _repo_key(row[1], row[2])
-        if key in deduped_rows:
-            continue
-        fp_name = (row[2] or "").strip().lower()
-        fp_stars = int(row[10] or 0)
-        fp_desc = (row[6] or "").strip()[:120].lower()
-        fp = (fp_name, fp_stars, fp_desc)
-        if fp_desc and fp in seen_fingerprints:
-            continue
-        seen_fingerprints.add(fp)
-        deduped_rows[key] = row
+    series_by_repo: dict[str, list[tuple]] = {}
+    fallback_lang_by_repo: dict[str, str] = {}
+    daily_deltas_by_repo: dict[str, list[int]] = {}
+    new_contribs_by_repo: dict[str, Optional[int]] = {}
+    releases_by_repo: dict[str, tuple[str, int]] = {}
 
-    candidate_rows = list(deduped_rows.values())
-    candidate_ids = [row[0] for row in candidate_rows]
+    if dialect_name == "postgresql":
+        from sqlalchemy.dialects.postgresql import aggregate_order_by
 
-    # Single batched DailyMetric query + single batched RepoRelease query — zero N+1.
-    series_by_repo, fallback_lang_by_repo, daily_deltas_by_repo, new_contribs_by_repo = await asyncio.to_thread(
-        _fetch_batched_daily_telemetry, db, candidate_ids, 14
-    )
-    releases_by_repo = await asyncio.to_thread(
-        _fetch_batched_latest_releases, db, candidate_ids, now_utc
-    )
-    updated_at_ts = await asyncio.to_thread(_latest_telemetry_timestamp, db, latest_date)
+        top_cte = query.limit(fetch_cap).cte("top_candidates")
+        dm_inner = (
+            select(
+                DailyMetric.captured_at.label("captured_at"),
+                DailyMetric.stars.label("stars"),
+                DailyMetric.daily_star_delta.label("daily_star_delta"),
+                DailyMetric.contributors.label("contributors"),
+            )
+            .where(
+                DailyMetric.repo_id == top_cte.c.id,
+                DailyMetric.captured_at >= cutoff_dt,
+            )
+            .order_by(DailyMetric.captured_at.desc())
+            .limit(14)
+            .correlate(top_cte)
+            .subquery("dm_inner")
+        )
+        dm_lat = (
+            select(
+                func.json_agg(
+                    aggregate_order_by(
+                        func.json_build_array(
+                            dm_inner.c.captured_at,
+                            dm_inner.c.stars,
+                            dm_inner.c.daily_star_delta,
+                            dm_inner.c.contributors,
+                        ),
+                        dm_inner.c.captured_at.desc(),
+                    )
+                ).label("dm_points")
+            )
+            .select_from(dm_inner)
+            .lateral("dm_lat")
+        )
+        rel_lat = (
+            select(
+                RepoRelease.tag_name.label("rel_tag"),
+                RepoRelease.published_at.label("rel_pub"),
+            )
+            .where(RepoRelease.repo_id == top_cte.c.id)
+            .order_by(RepoRelease.published_at.desc())
+            .limit(1)
+            .correlate(top_cte)
+            .lateral("rel_lat")
+        )
+        lang_lat = (
+            select(DailyMetric.language_breakdown.label("fallback_lang_json"))
+            .where(
+                top_cte.c.primary_language.is_(None),
+                DailyMetric.repo_id == top_cte.c.id,
+                DailyMetric.language_breakdown.isnot(None),
+            )
+            .order_by(DailyMetric.captured_at.desc())
+            .limit(1)
+            .correlate(top_cte)
+            .lateral("lang_lat")
+        )
+        combined_q = select(
+            top_cte,
+            dm_lat.c.dm_points,
+            rel_lat.c.rel_tag,
+            rel_lat.c.rel_pub,
+            lang_lat.c.fallback_lang_json,
+        ).select_from(
+            top_cte.outerjoin(dm_lat, text("true"))
+            .outerjoin(rel_lat, text("true"))
+            .outerjoin(lang_lat, text("true"))
+        )
+        full_rows = await asyncio.to_thread(lambda: db.execute(combined_q).all())
+
+        rows = [r[:20] for r in full_rows]
+        for r in full_rows:
+            repo_id = r[0]
+            dm_points_raw = r[20]
+            rel_tag = r[21]
+            rel_pub = r[22]
+            fallback_lang_json = r[23]
+
+            if dm_points_raw:
+                pts = [
+                    (pt[0], int(pt[1] or 0), int(pt[2] or 0), int(pt[3]) if pt[3] is not None else None)
+                    for pt in dm_points_raw
+                ]
+                s_list, d_list, nc = _summarize_daily_points(pts)
+                series_by_repo[repo_id] = s_list
+                daily_deltas_by_repo[repo_id] = d_list
+                new_contribs_by_repo[repo_id] = nc
+
+            if rel_tag:
+                pub_dt = _to_utc_naive(rel_pub)
+                days_ago = max((now_utc - pub_dt).days, 0) if pub_dt is not None else 0
+                releases_by_repo[repo_id] = (rel_tag, days_ago)
+
+            if fallback_lang_json:
+                extracted = _extract_primary_language(None, fallback_lang_json)
+                if extracted:
+                    fallback_lang_by_repo[repo_id] = extracted
+
+        deduped_rows: dict[str, tuple] = {}
+        seen_fingerprints: set[tuple[str, int, str]] = set()
+        for row in rows:
+            key = _repo_key(row[1], row[2])
+            if key in deduped_rows:
+                continue
+            fp_name = (row[2] or "").strip().lower()
+            fp_stars = int(row[10] or 0)
+            fp_desc = (row[6] or "").strip()[:120].lower()
+            fp = (fp_name, fp_stars, fp_desc)
+            if fp_desc and fp in seen_fingerprints:
+                continue
+            seen_fingerprints.add(fp)
+            deduped_rows[key] = row
+
+        candidate_rows = list(deduped_rows.values())
+    else:
+        rows = await asyncio.to_thread(query.limit(fetch_cap).all)
+
+        deduped_rows = {}
+        seen_fingerprints = set()
+        for row in rows:
+            key = _repo_key(row[1], row[2])
+            if key in deduped_rows:
+                continue
+            fp_name = (row[2] or "").strip().lower()
+            fp_stars = int(row[10] or 0)
+            fp_desc = (row[6] or "").strip()[:120].lower()
+            fp = (fp_name, fp_stars, fp_desc)
+            if fp_desc and fp in seen_fingerprints:
+                continue
+            seen_fingerprints.add(fp)
+            deduped_rows[key] = row
+
+        candidate_rows = list(deduped_rows.values())
+        candidate_ids = [row[0] for row in candidate_rows]
+
+        series_by_repo, fallback_lang_by_repo, daily_deltas_by_repo, new_contribs_by_repo = await asyncio.to_thread(
+            _fetch_batched_daily_telemetry, db, candidate_ids, 14, cutoff_dt
+        )
+        releases_by_repo = await asyncio.to_thread(
+            _fetch_batched_latest_releases, db, candidate_ids, now_utc
+        )
 
     max_stars_in_batch = max((int(row[10] or 0) for row in candidate_rows), default=1)
     candidates: list[RadarRepo] = []
@@ -1872,7 +2090,7 @@ def _leaderboard_cache_key_builder(
 ) -> str:
     del func, request, response, args
     kwargs = kwargs or {}
-    p = kwargs.get("period") or "7d"
+    p = kwargs.get("window") or kwargs.get("period") or "7d"
     c = kwargs.get("category") or "all"
     v = kwargs.get("vertical") or "all"
     l = kwargs.get("limit") or 30
@@ -1880,12 +2098,13 @@ def _leaderboard_cache_key_builder(
 
 
 @router.get("/leaderboard", response_model=LeaderboardResponse)
-@cache(expire=300, namespace="dashboard", key_builder=_leaderboard_cache_key_builder)
+@cache(expire=180, namespace="dashboard", key_builder=_leaderboard_cache_key_builder)
 async def get_leaderboard(
     period: str = Query("7d", description="1d | 7d | 30d | 90d | 365d | 3y | 5y"),
     category: Optional[str] = Query(None, description="Filter by AI/ML sub-category"),
     vertical: Optional[str] = Query(None, description="ai_ml | devtools | web_mobile | data_infra | security | oss_tools | blockchain | science | creative | all"),
     limit: int = Query(30, le=100),
+    window: Optional[str] = Query(None, include_in_schema=False),
     db: Session = Depends(get_db),
 ):
     """
@@ -1898,8 +2117,12 @@ async def get_leaderboard(
         vertical = None
     if not isinstance(category, str):
         category = None
+    if not isinstance(window, str):
+        window = None
     if not isinstance(period, str):
         period = "7d"
+    if window and window.strip():
+        period = window.strip()
     if not isinstance(limit, int):
         try:
             limit = int(getattr(limit, "default", 30))
@@ -1907,22 +2130,35 @@ async def get_leaderboard(
             limit = 30
 
     days = PERIOD_DAYS.get(period, 7)
-    scored_date = _latest_scored_date(db)
+    scored_date, max_dm_dt, _ = await asyncio.to_thread(_fetch_telemetry_meta, db)
+    dialect_name = db.bind.dialect.name if db.bind else None
 
-    # Base query on Repository joined with latest ComputedMetric
-    cm_subq = (
-        db.query(ComputedMetric)
-        .filter(ComputedMetric.date == scored_date)
-        .subquery()
-    )
+    cm_subq = _latest_metric_subquery(db, scored_date)
 
     repo_q = (
-        db.query(Repository, cm_subq)
+        db.query(
+            Repository.id.label("id"),
+            Repository.owner.label("owner"),
+            Repository.name.label("name"),
+            Repository.category.label("category"),
+            Repository.categories.label("categories"),
+            Repository.github_url.label("github_url"),
+            Repository.primary_language.label("primary_language"),
+            Repository.age_days.label("age_days"),
+            Repository.stars_snapshot.label("stars_snapshot"),
+            Repository.description.label("description"),
+            Repository.topics.label("topics"),
+            cm_subq.c.trend_score.label("trend_score"),
+            cm_subq.c.acceleration.label("acceleration"),
+            cm_subq.c.star_velocity_7d.label("star_velocity_7d"),
+            cm_subq.c.star_velocity_30d.label("star_velocity_30d"),
+            cm_subq.c.sustainability_score.label("sustainability_score"),
+            cm_subq.c.sustainability_label.label("sustainability_label"),
+        )
         .outerjoin(cm_subq, Repository.id == cm_subq.c.repo_id)
-        .filter(Repository.is_active == True)
+        .filter(Repository.is_active == True)  # noqa: E712
     )
 
-    # Apply category filter
     if category and category.strip() and category != "All":
         cat_clean = category.strip()
         repo_q = repo_q.filter(
@@ -1931,69 +2167,125 @@ async def get_leaderboard(
                 Repository.categories.cast(String).ilike(f"%{cat_clean}%"),
             )
         )
-
-    # Apply vertical filter
-    elif (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True)) is not None:
+    elif (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True, dialect_name=dialect_name)) is not None:
         repo_q = repo_q.filter(v_clause)
 
-    # Order by based on time period
     if period == "1d":
         repo_q = repo_q.order_by(
             func.coalesce(cm_subq.c.acceleration, 0).desc(),
             func.coalesce(cm_subq.c.trend_score, 0).desc(),
-            Repository.stars_snapshot.desc()
+            Repository.stars_snapshot.desc(),
         )
     elif period == "7d":
         repo_q = repo_q.order_by(
             func.coalesce(cm_subq.c.star_velocity_7d, 0).desc(),
             func.coalesce(cm_subq.c.trend_score, 0).desc(),
-            Repository.stars_snapshot.desc()
+            Repository.stars_snapshot.desc(),
         )
     elif period in ("30d", "90d"):
         repo_q = repo_q.order_by(
             func.coalesce(cm_subq.c.star_velocity_30d, 0).desc(),
             func.coalesce(cm_subq.c.trend_score, 0).desc(),
-            Repository.stars_snapshot.desc()
+            Repository.stars_snapshot.desc(),
         )
     else:  # "365d", "3y", "5y", "all_time"
         repo_q = repo_q.order_by(
             Repository.stars_snapshot.desc(),
-            func.coalesce(cm_subq.c.trend_score, 0).desc()
+            func.coalesce(cm_subq.c.trend_score, 0).desc(),
         )
 
-    rows = repo_q.limit(limit).all()
+    if dialect_name == "postgresql":
+        top_subq = repo_q.limit(limit).subquery("lb_top")
+        dm_lat = (
+            select(
+                DailyMetric.stars.label("dm_stars"),
+                DailyMetric.forks.label("dm_forks"),
+                DailyMetric.open_issues.label("dm_open_issues"),
+            )
+            .where(DailyMetric.repo_id == top_subq.c.id)
+            .order_by(DailyMetric.captured_at.desc())
+            .limit(1)
+            .correlate(top_subq)
+            .lateral("dm_lat")
+        )
+        lb_q = select(
+            top_subq,
+            dm_lat.c.dm_stars,
+            dm_lat.c.dm_forks,
+            dm_lat.c.dm_open_issues,
+        ).select_from(top_subq.outerjoin(dm_lat, text("true")))
+        rows = await asyncio.to_thread(lambda: db.execute(lb_q).all())
+    else:
+        base_rows = await asyncio.to_thread(repo_q.limit(limit).all)
+        dm_map: dict[str, tuple[int, int, Optional[int]]] = {}
+        if base_rows:
+            repo_ids = [r[0] for r in base_rows]
+            rn = func.row_number().over(
+                partition_by=DailyMetric.repo_id,
+                order_by=DailyMetric.captured_at.desc(),
+            ).label("rn")
+            dm_q = db.query(
+                DailyMetric.repo_id.label("repo_id"),
+                DailyMetric.stars.label("stars"),
+                DailyMetric.forks.label("forks"),
+                DailyMetric.open_issues.label("open_issues"),
+                rn,
+            ).filter(DailyMetric.repo_id.in_(repo_ids))
+            if max_dm_dt is not None:
+                dm_q = dm_q.filter(DailyMetric.captured_at >= max_dm_dt - timedelta(days=max(days, 30)))
+            ranked_dm = dm_q.subquery()
+            dm_rows = await asyncio.to_thread(
+                lambda: db.query(
+                    ranked_dm.c.repo_id,
+                    ranked_dm.c.stars,
+                    ranked_dm.c.forks,
+                    ranked_dm.c.open_issues,
+                )
+                .filter(ranked_dm.c.rn == 1)
+                .all()
+            )
+            dm_map = {r[0]: (r[1], r[2], r[3]) for r in dm_rows}
+        rows = [
+            (*r, *dm_map.get(r[0], (None, None, None)))
+            for r in base_rows
+        ]
 
     if rows:
-        # Fetch latest daily metric for each repo in batch
-        repo_ids = [r[0].id for r in rows]
-        latest_dm_subq = _latest_daily_captured_subquery(db, repo_ids)
-        dms = (
-            db.query(DailyMetric)
-            .filter(DailyMetric.repo_id.in_(repo_ids))
-            .join(
-                latest_dm_subq,
-                (DailyMetric.repo_id == latest_dm_subq.c.repo_id) &
-                (DailyMetric.captured_at == latest_dm_subq.c.max_captured_at)
-            )
-            .all()
-        )
-        dm_map = {dm.repo_id: dm for dm in dms}
-
         entries: list[LeaderboardEntry] = []
         for i, row in enumerate(rows):
-            repo = row[0]
-            dm = dm_map.get(repo.id)
-            curr_stars = dm.stars if dm else (repo.stars_snapshot or 0)
-            curr_forks = dm.forks if dm else 0
-            open_issues = dm.open_issues if dm else None
+            (
+                _repo_id,
+                owner,
+                name,
+                repo_cat,
+                repo_cats,
+                github_url,
+                primary_language,
+                age_days,
+                stars_snapshot,
+                description,
+                topics_raw,
+                trend_val,
+                accel_val,
+                vel7_val,
+                vel30_val,
+                sust_score_val,
+                sust_label_val,
+                dm_stars,
+                dm_forks,
+                dm_open_issues,
+            ) = row
 
-            # Determine star gain based on period
-            vel_7d = row.star_velocity_7d or 0.0
-            vel_30d = row.star_velocity_30d or 0.0
-            accel = row.acceleration or 0.0
-            trend = row.trend_score or 0.0
-            sust_score = row.sustainability_score or 0.0
-            sust_label = row.sustainability_label or "YELLOW"
+            curr_stars = dm_stars if dm_stars is not None else (stars_snapshot or 0)
+            curr_forks = dm_forks if dm_forks is not None else 0
+            open_issues = dm_open_issues
+
+            vel_7d = vel7_val or 0.0
+            vel_30d = vel30_val or 0.0
+            accel = accel_val or 0.0
+            trend = trend_val or 0.0
+            sust_score = sust_score_val or 0.0
+            sust_label = sust_label_val or "YELLOW"
 
             if period == "7d":
                 gain = int(round(vel_7d))
@@ -2013,14 +2305,14 @@ async def get_leaderboard(
 
             entries.append(LeaderboardEntry(
                 rank=i + 1,
-                repo_id=f"{repo.owner}/{repo.name}",
-                owner=repo.owner,
-                name=repo.name,
-                category=repo.category,
-                categories=repo.categories or ([repo.category] if repo.category else []),
-                github_url=repo.github_url,
-                primary_language=repo.primary_language,
-                age_days=repo.age_days,
+                repo_id=f"{owner}/{name}",
+                owner=owner,
+                name=name,
+                category=repo_cat,
+                categories=repo_cats or ([repo_cat] if repo_cat else []),
+                github_url=github_url,
+                primary_language=primary_language,
+                age_days=age_days,
                 current_stars=curr_stars,
                 star_gain=gain,
                 star_gain_pct=pct,
@@ -2028,9 +2320,9 @@ async def get_leaderboard(
                 sustainability_label=sust_label,
                 sustainability_score=round(sust_score, 3),
                 trend_score=round(trend, 1),
-                description=repo.description,
+                description=description,
                 open_issues=open_issues,
-                topics=_parse_topics(repo.topics),
+                topics=_parse_topics(topics_raw),
                 star_gain_label=gain_label,
             ))
 

@@ -19,6 +19,8 @@ class Repository(Base):
         Index('ix_repositories_owner_name', 'owner', 'name', unique=False),
         Index('ix_repositories_source_active', 'source', 'is_active'),
         Index('ix_repositories_categories_gin', 'categories', postgresql_using='gin'),
+        Index('ix_repositories_active_stars', 'is_active', 'stars_snapshot'),
+        Index('ix_repositories_last_fetched_at', 'last_fetched_at'),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
@@ -66,7 +68,7 @@ class Repository(Base):
 
     # Current total stars snapshot — denormalised here for fast Early-Radar
     # queries without joining daily_metrics. Updated by the ingestion pipeline.
-    stars_snapshot: Mapped[int] = mapped_column(Integer, default=0)
+    stars_snapshot: Mapped[int] = mapped_column(Integer, default=0, index=True)
 
     # AI-generated plain-English summary (3 sentences, refreshed weekly)
     repo_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True, default=None)

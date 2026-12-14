@@ -313,12 +313,14 @@ async def _run_pipeline_sync(force_discovery: bool = False, include_explanations
         # Phase 11: Invalidate specific cache namespaces to avoid database load spikes
         try:
             pipeline_tracker.update_stage("cache_invalidation")
+            from app.routers.dashboard import clear_telemetry_caches
+            clear_telemetry_caches()
             from fastapi_cache import FastAPICache
             backend = FastAPICache.get_backend()
             if backend:
                 namespaces_to_clear = ["repo", "dashboard", "recommendation", "fork", "feed"]
                 for ns in namespaces_to_clear:
-                    await backend.clear(namespace=ns)
+                    await FastAPICache.clear(namespace=ns)
                 logger.info(f"[pipeline] Targeted cache namespaces invalidated successfully post-sync: {namespaces_to_clear}")
         except Exception as e:
             logger.warning(f"[pipeline] Targeted cache invalidation failed: {e}")

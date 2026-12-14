@@ -253,4 +253,22 @@ def ensure_db_schema_upgraded(db_engine):
             db_logger.info("Auto-migrating: Creating table 'dynamic_organizations'")
             DynamicOrganization.__table__.create(bind=conn, checkfirst=True)
 
+        # 4. Ensure performance composite indexes exist (SQLite + Postgres safe, idempotent)
+        perf_indexes = [
+            ("daily_metrics", "ix_daily_metrics_repo_date", "repo_id, captured_at"),
+            ("daily_metrics", "ix_daily_metrics_captured_at", "captured_at"),
+            ("computed_metrics", "ix_computed_metrics_repo_id", "repo_id"),
+            ("computed_metrics", "ix_computed_metrics_date_vel7", "date, star_velocity_7d"),
+            ("computed_metrics", "ix_computed_metrics_date_vel30", "date, star_velocity_30d"),
+            ("computed_metrics", "ix_computed_metrics_date_accel", "date, acceleration, star_velocity_7d, trend_score"),
+            ("computed_metrics", "ix_computed_metrics_computed_at", "computed_at"),
+            ("repositories", "ix_repositories_stars_snapshot", "stars_snapshot"),
+            ("repositories", "ix_repositories_active_stars", "is_active, stars_snapshot"),
+            ("repositories", "ix_repositories_last_fetched_at", "last_fetched_at"),
+            ("category_metrics_daily", "ix_category_metrics_daily_computed_at", "computed_at"),
+        ]
+        for table_name, index_name, cols_sql in perf_indexes:
+            if inspector.has_table(table_name):
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index_name} ON {table_name} ({cols_sql})"))
+
 
