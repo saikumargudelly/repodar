@@ -14,16 +14,15 @@ Usage:
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import and_, or_, func, cast
-from sqlalchemy.orm import Query
+from sqlalchemy import and_, or_, cast
 from sqlalchemy.dialects.postgresql import JSONB as PG_JSONB
 
 from app.models import Repository, ComputedMetric
+from app.services.radar_constants import resolve_vertical_categories
 
 logger = logging.getLogger(__name__)
 
@@ -157,11 +156,8 @@ class QueryBuilder:
                 or_(*[Repository.primary_language.ilike(lang) for lang in dto.languages])
             )
 
-        if dto.vertical:
-            from app.routers.search import VERTICAL_CATEGORY_MAP
-            if dto.vertical.lower() != "all" and dto.vertical in VERTICAL_CATEGORY_MAP:
-                vert_cats = VERTICAL_CATEGORY_MAP[dto.vertical]
-                q = q.filter(Repository.category.in_(vert_cats))
+        if vert_cats := resolve_vertical_categories(dto.vertical):
+            q = q.filter(Repository.category.in_(vert_cats))
 
         if dto.categories:
             cats = list(set(dto.categories + [c.lower() for c in dto.categories]))

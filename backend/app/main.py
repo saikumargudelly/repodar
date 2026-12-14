@@ -40,20 +40,15 @@ from app.routers import (
     contributors_router,
     forks_router,
     apikeys_router,
-    services_router,
     feed_router,
     subscribe_router,
     search_router,
     snapshots_router,
-    onboarding_router,
     profile_router,
-    research_router,
     filters_router,
-    forecast_router,
     export_router,
     recommendations_router,
     webhooks_router,
-    collections_router,
     ecosystem_router,
 )
 from app.seed.seeder import seed_repos
@@ -321,7 +316,7 @@ async def _run_pipeline_sync(force_discovery: bool = False, include_explanations
             from fastapi_cache import FastAPICache
             backend = FastAPICache.get_backend()
             if backend:
-                namespaces_to_clear = ["repo", "dashboard", "forecast", "recommendation", "fork", "feed"]
+                namespaces_to_clear = ["repo", "dashboard", "recommendation", "fork", "feed"]
                 for ns in namespaces_to_clear:
                     await backend.clear(namespace=ns)
                 logger.info(f"[pipeline] Targeted cache namespaces invalidated successfully post-sync: {namespaces_to_clear}")
@@ -388,18 +383,6 @@ def _schedule_pipeline():
 
         # Every 2 hours: 00:00, 02:00, 04:00, ..., 22:00 UTC
         scheduler.add_job(_job, CronTrigger(hour="*/2", minute=0), id="pipeline_2h", replace_existing=True)
-
-        async def _a2a_job():
-            from app.services.a2a_ingestion import run_a2a_discovery_pipeline
-            logger.info("[a2a_scheduler] Starting A2A discovery pipeline")
-            try:
-                await run_a2a_discovery_pipeline()
-                logger.info("[a2a_scheduler] A2A discovery pipeline complete")
-            except Exception as exc:
-                logger.error(f"[a2a_scheduler] A2A pipeline failed: {exc}", exc_info=True)
-
-        # Daily A2A discovery at 02:00 UTC
-        scheduler.add_job(_a2a_job, CronTrigger(hour=2, minute=0), id="a2a_discovery_24h", replace_existing=True)
 
         scheduler.start()
         logger.info("APScheduler started")
@@ -633,20 +616,15 @@ app.include_router(topics_router)
 app.include_router(contributors_router)
 app.include_router(forks_router)
 app.include_router(apikeys_router)
-app.include_router(services_router)
 app.include_router(feed_router)
 app.include_router(subscribe_router)
 app.include_router(search_router)
 app.include_router(snapshots_router)
-app.include_router(onboarding_router)
 app.include_router(profile_router)
-app.include_router(research_router)
 app.include_router(filters_router)
-app.include_router(forecast_router)
 app.include_router(export_router)
 app.include_router(recommendations_router)
 app.include_router(webhooks_router)
-app.include_router(collections_router)
 app.include_router(ecosystem_router)
 
 # ─── Public API v1 (X-API-Key required) ──────────────────────────────────────

@@ -1,9 +1,13 @@
-export const EARLY_VELOCITY_FLOOR = 20;
-export const DEFAULT_VELOCITY_FLOOR = 50;
-export const SPIKE_MEDIAN_MULTIPLIER = 4.0;
-export const MIN_SUSTAINED_RISING_DAYS = 2;
-export const MAX_SPIKE_RISING_DAYS = 2;
-export const CHART_MAX_LINES = 8;
+import type { RadarRepo } from "@/lib/api";
+
+export type RadarStage = "early" | "breakout" | "all";
+export type RadarSortKey =
+  | "breakout_score"
+  | "trend_score"
+  | "star_velocity_7d"
+  | "acceleration"
+  | "stars"
+  | "age_days";
 
 export const VERTICALS = [
   "AI / ML",
@@ -16,81 +20,135 @@ export const VERTICALS = [
 
 export type CanonicalVertical = (typeof VERTICALS)[number];
 
-export function computeTrailing3dVelSeries(deltas: (number | null)[]): (number | null)[] {
-  return deltas.map((val, idx) => {
-    if (val === null || !Number.isFinite(val)) return null;
-    const window: number[] = [];
-    for (let j = Math.max(0, idx - 2); j <= idx; j++) {
-      const d = deltas[j];
-      if (d !== null && Number.isFinite(d)) {
-        window.push(d);
-      }
+export const STAGE_OPTIONS: { key: RadarStage; label: string }[] = [
+  { key: "early", label: "Early Gems (<1k)" },
+  { key: "breakout", label: "Breakouts" },
+  { key: "all", label: "All Signals" },
+];
+
+export const STAGE_LABEL: Record<RadarStage, string> = {
+  early: "Early Gems (<1k)",
+  breakout: "Breakouts",
+  all: "All Signals",
+};
+
+export const SORT_OPTIONS: { key: RadarSortKey; label: string }[] = [
+  { key: "breakout_score", label: "Breakout" },
+  { key: "trend_score", label: "Trend Score" },
+  { key: "star_velocity_7d", label: "7D Velocity" },
+  { key: "acceleration", label: "Acceleration" },
+  { key: "stars", label: "Stars" },
+  { key: "age_days", label: "Age" },
+];
+
+export const RADAR_VERTICALS: { key: string; label: CanonicalVertical | "All"; categories: string[] }[] = [
+  { key: "all", label: "All", categories: [] },
+  {
+    key: "ai_ml",
+    label: "AI / ML",
+    categories: [
+      "AI / ML", "LLM Models", "LLM Model", "Agent Frameworks", "Agent Framework",
+      "Inference Engines", "Inference Engine", "Fine-tuning Toolkits", "Fine-tuning",
+      "Evaluation Frameworks", "Evaluation Framework", "Vector Databases", "Vector Database",
+      "Model Serving / Runtimes", "Model Serving", "Distributed Compute / Infra", "Distributed Compute",
+      "Model Context Protocol", "MCP Tools", "Agent-to-Agent", "Coding Assistant", "RAG Framework",
+      "Speech & Audio", "Image Generation", "Video Generation", "Multimodal",
+      "Reasoning", "AI Safety", "Prompt Engineering", "Synthetic Data",
+    ],
+  },
+  { key: "devtools", label: "DevTools", categories: ["DevTools"] },
+  {
+    key: "web_mobile",
+    label: "Web & Mobile",
+    categories: ["Web & Mobile", "Web Frameworks", "Web Framework", "Mobile"],
+  },
+  {
+    key: "data_infra",
+    label: "Data & Infra",
+    categories: [
+      "Data & Infra", "Data & Infrastructure", "Data Engineering", "Data Pipeline",
+      "Vector Databases", "Vector Database", "Database",
+    ],
+  },
+  { key: "security", label: "Security", categories: ["Security"] },
+  { key: "oss_tools", label: "OSS Tools", categories: ["OSS Tools"] },
+];
+
+const VERTICAL_CATEGORY_LOOKUP: Record<string, Set<string>> = Object.fromEntries(
+  RADAR_VERTICALS.map((v) => [v.key, new Set(v.categories.map((c) => c.toLowerCase()))])
+);
+
+/** Map any raw category string or vertical slug into one of the 6 canonical VERTICALS. */
+export function normalizeVertical(rawCategory: string | null | undefined): CanonicalVertical {
+  const raw = (rawCategory ?? "").trim();
+  if ((VERTICALS as readonly string[]).includes(raw)) {
+    return raw as CanonicalVertical;
+  }
+  const lower = raw.toLowerCase();
+  for (const v of RADAR_VERTICALS) {
+    if (v.key === "all") continue;
+    if (v.key === lower || v.label.toLowerCase() === lower || VERTICAL_CATEGORY_LOOKUP[v.key].has(lower)) {
+      return v.label as CanonicalVertical;
     }
-    if (window.length === 0) return null;
-    return window.reduce((a, b) => a + b, 0) / window.length;
-  });
+  }
+  return "OSS Tools";
 }
 
-export function olsLogSlope(values: number[]): number {
-  const n = values.length;
-  if (n < 2) return 0;
-  let sumX = 0;
-  let sumY = 0;
-  const ys = values.map((v, idx) => {
-    const y = Math.log(Math.max(v, 0) + 1);
-    sumX += idx;
-    sumY += y;
-    return y;
-  });
-  const meanX = sumX / n;
-  const meanY = sumY / n;
-  let num = 0;
-  let den = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = i - meanX;
-    num += dx * (ys[i] - meanY);
-    den += dx * dx;
-  }
-  return den > 0 ? num / den : 0;
+export function repoMatchesVertical(repo: RadarRepo, verticalKey: string): boolean {
+  if (!verticalKey || verticalKey === "all") return true;
+  const set = VERTICAL_CATEGORY_LOOKUP[verticalKey];
+  if (!set) return true;
+  const repoCats = [repo.category, ...(repo.categories ?? [])].filter(Boolean);
+  return repoCats.some((c) => set.has(c.toLowerCase()));
 }
 
-function median(nums: number[]): number {
-  if (nums.length === 0) return 0;
-  const sorted = [...nums].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+export function computeVerticalCounts(repos: RadarRepo[]): Record<string, number> {
+  const counts: Record<string, number> = { all: repos.length };
+  for (const v of RADAR_VERTICALS) {
+    if (v.key === "all") continue;
+    counts[v.key] = repos.filter((r) => repoMatchesVertical(r, v.key)).length;
+  }
+  return counts;
 }
 
-export function evaluateSustainedAndSpike(
-  deltas7d: (number | null)[],
-  floor: number,
-  velOverride?: number | null
-): {
-  eligible: boolean;
-  sustained: boolean;
-  isSpike: boolean;
-  slope: number;
-  risingDays: number;
-} {
-  const realVals = deltas7d.filter((v): v is number => v !== null && Number.isFinite(v));
-  if (realVals.length < 7) {
-    return { eligible: false, sustained: false, isSpike: false, slope: 0, risingDays: 0 };
+const LANG_COLORS: Record<string, string> = {
+  python: "#3572A5",
+  typescript: "#3178c6",
+  javascript: "#f1e05a",
+  rust: "#dea584",
+  go: "#00ADD8",
+  golang: "#00ADD8",
+  "c++": "#f34b7d",
+  c: "#555555",
+  swift: "#F05138",
+  kotlin: "#A97BFF",
+  java: "#b07219",
+  zig: "#ec915c",
+  shell: "#89e051",
+  ruby: "#701516",
+};
+
+export function getLanguageDotColor(lang: string | null | undefined): string {
+  if (!lang) return "var(--text-muted)";
+  return LANG_COLORS[lang.trim().toLowerCase()] ?? "var(--text-muted)";
+}
+
+export function getSustainabilityColor(label: string | null | undefined): string {
+  const key = (label ?? "").trim().toUpperCase();
+  if (key === "GREEN" || key === "HEALTHY" || key === "ANBU") return "var(--accent-green)";
+  if (key === "RED" || key === "CRITICAL" || key === "LOW") return "var(--accent-red)";
+  return "var(--accent-yellow)";
+}
+
+export function getSignalStageBadge(repo: RadarRepo): "Early Gem" | "Breakout" | "Established" {
+  if (repo.stars < 1000) return "Early Gem";
+  if (
+    repo.momentum_stage === "breakout" ||
+    repo.momentum_stage === "pre_viral" ||
+    repo.acceleration > 0 ||
+    repo.star_velocity_7d >= 25
+  ) {
+    return "Breakout";
   }
-  const velSeries = computeTrailing3dVelSeries(deltas7d);
-  const velVal =
-    typeof velOverride === "number" && Number.isFinite(velOverride)
-      ? velOverride
-      : (velSeries[velSeries.length - 1] ?? 0);
-  const eligible = velVal >= floor;
-  let risingDays = 0;
-  for (let i = 1; i < 7; i++) {
-    if (realVals[i] > realVals[i - 1]) risingDays++;
-  }
-  const priorMedian = Math.max(median(realVals.slice(0, 6)), 1);
-  const spikeJump = realVals[6] > SPIKE_MEDIAN_MULTIPLIER * priorMedian;
-  const isSpike = spikeJump && risingDays < 3;
-  const slope = olsLogSlope(realVals);
-  const sustained =
-    eligible && slope > 0 && risingDays >= MIN_SUSTAINED_RISING_DAYS && !isSpike;
-  return { eligible, sustained, isSpike, slope, risingDays };
+  return "Established";
 }

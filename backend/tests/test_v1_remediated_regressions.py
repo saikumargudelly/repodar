@@ -506,17 +506,21 @@ def test_sustainability_score_weights_and_labels():
         assert res_green["sustainability_label"] == "RED"
 
 
-# 16. Forecasting terminology (breakout_probability in [0, 1])
-def test_forecasting_breakout_probability_bounds():
-    from app.services.forecasting import _breakout_probability
+# 16. Legacy breakout_probability alert rule degrades gracefully without forecasting
+def test_legacy_breakout_probability_alert_rule_no_throw():
+    from types import SimpleNamespace
+    from app.services.alert_engine import evaluate_alert_rules
 
-    bp_high = _breakout_probability(slope_7d=50.0, slope_30d=10.0, current_stars=500, r_squared=0.95)
-    assert 0.0 <= bp_high <= 1.0
-    assert bp_high > 0.5  # High slope acceleration on young repo should have strong probability
-
-    bp_low = _breakout_probability(slope_7d=-5.0, slope_30d=1.0, current_stars=50000, r_squared=0.10)
-    assert 0.0 <= bp_low <= 1.0
-    assert bp_low < 0.2
+    repo = SimpleNamespace(
+        id="r1", owner="org", name="proj", github_url="https://github.com/org/proj"
+    )
+    cm = SimpleNamespace(
+        trend_score=0.5, sustainability_score=0.7, star_velocity_7d=10.0, acceleration=0.2
+    )
+    dm = SimpleNamespace(stars=1000, daily_star_delta=5)
+    rule = SimpleNamespace(id="rule-1", condition="breakout_probability >= 0.7", webhook_url=None)
+    fired = asyncio.run(evaluate_alert_rules(repo, cm, dm, [rule], forecast_values=None))
+    assert fired == []
 
 
 # 17. Recommendation terminology and topic cosine similarity

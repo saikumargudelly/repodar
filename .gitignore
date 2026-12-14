@@ -18,6 +18,8 @@ env/
 .env.railway
 *.db
 *.db-*
+*.db-shm
+*.db-wal
 *.sqlite3
 repodar.db*
 
@@ -41,6 +43,7 @@ out/
 *.swp
 *.swo
 *.DS_Store
+.DS_Store
 
 # Logs
 *.log

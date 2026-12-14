@@ -14,7 +14,7 @@ import {
   getLanguageDotColor,
   getSignalStageBadge,
   RadarStage,
-} from "./radarConstants";
+} from "@/lib/radarConstants";
 
 interface SignalLedgerProps {
   repos: RadarRepo[];
@@ -94,30 +94,6 @@ function Sparkline({ data, id }: { data?: number[]; id: string }) {
       <path d={areaPath} fill={`url(#${gradId})`} />
       <path d={linePath} fill="none" stroke={strokeColor} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
-  );
-}
-
-function SignalStrengthMeter({ score }: { score: number }) {
-  // Breakout scores typically sit in [0, 5+]; map cleanly to 1..4 active bars.
-  const activeBars = score >= 3.2 ? 4 : score >= 1.8 ? 3 : score >= 0.7 ? 2 : score > 0 ? 1 : 0;
-  const barHeights = [5, 8, 11, 14];
-  const activeColor =
-    activeBars >= 3 ? "var(--text-primary)" : activeBars === 2 ? "var(--text-secondary)" : "var(--text-muted)";
-
-  return (
-    <span style={{ display: "inline-flex", alignItems: "flex-end", gap: "2px", height: "14px" }} aria-hidden="true">
-      {barHeights.map((h, i) => (
-        <span
-          key={i}
-          style={{
-            width: "2.5px",
-            height: `${h}px`,
-            borderRadius: "1px",
-            background: i < activeBars ? activeColor : "var(--border)",
-          }}
-        />
-      ))}
-    </span>
   );
 }
 

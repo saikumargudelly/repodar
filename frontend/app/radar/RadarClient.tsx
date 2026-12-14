@@ -15,7 +15,7 @@ import {
   RadarSortKey,
   RadarStage,
   repoMatchesVertical,
-} from "@/components/radar/radarConstants";
+} from "@/lib/radarConstants";
 
 function downloadBlob(content: string, filename: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -323,7 +323,6 @@ export default function RadarClient() {
       <BreakoutRace
         repos={displayedRepos}
         stage={stage}
-        vertical={vertical}
         mode={chartMode}
         isLoading={isLoading}
         hoveredRepoId={hoveredRepoId}

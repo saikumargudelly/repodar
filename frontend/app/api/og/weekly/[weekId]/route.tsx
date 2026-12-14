@@ -1,26 +1,18 @@
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
+import type { SnapshotDetail } from "@/lib/api";
 
 export const runtime = "edge";
 
 const rawApiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").trim().replace(/\/+$/, "");
 const API_URL = rawApiUrl.startsWith("http://") || rawApiUrl.startsWith("https://") ? rawApiUrl : "http://localhost:8000";
 
-interface Repo {
-  repo_id: number;
-  owner: string;
-  name: string;
-  category: string;
-  stars: number;
-  star_velocity_7d: number;
-}
-
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ weekId: string }> }
 ) {
   const { weekId } = await params;
-  let repos: Repo[] = [];
+  let repos: SnapshotDetail["repos"] = [];
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 4000);

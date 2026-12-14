@@ -133,3 +133,24 @@ export function formatAsOfTimestamp(raw: string | null | undefined): string {
   const mm = String(dt.getUTCMinutes()).padStart(2, "0");
   return `${months[dt.getUTCMonth()]} ${dt.getUTCDate()}, ${dt.getUTCFullYear()} · ${hh}:${mm} UTC`;
 }
+
+/**
+ * Format an ISO timestamp into relative age (`5m ago`, `2h ago`, `3d ago`) and staleness (>6h).
+ */
+export function formatRelativeTimestamp(raw: string | null | undefined): {
+  label: string;
+  isStale: boolean;
+} {
+  const updatedMs = raw ? Date.parse(raw) : NaN;
+  const diffMs = Number.isFinite(updatedMs) ? Math.max(0, Date.now() - updatedMs) : NaN;
+  if (!Number.isFinite(diffMs)) {
+    return { label: "recently", isStale: false };
+  }
+  const label =
+    diffMs < 60 * 60 * 1000
+      ? `${Math.max(1, Math.floor(diffMs / 60_000))}m ago`
+      : diffMs < 24 * 60 * 60 * 1000
+        ? `${Math.floor(diffMs / 3_600_000)}h ago`
+        : `${Math.floor(diffMs / 86_400_000)}d ago`;
+  return { label, isStale: diffMs > 6 * 60 * 60 * 1000 };
+}

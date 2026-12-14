@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import type { RadarRepo } from "@/lib/api";
 import { computeBreakoutRaceLayout, RaceStage } from "@/lib/breakoutRaceMath";
 import { formatVelocity, formatVerticalLabel } from "@/lib/formatters";
+import { STAGE_LABEL } from "@/lib/radarConstants";
 
 export const runtime = "edge";
 
@@ -42,12 +43,6 @@ async function fetchRadarForOg(stage: RaceStage, vertical: string): Promise<Rada
   }
   return [];
 }
-
-const STAGE_LABEL: Record<RaceStage, string> = {
-  early: "Early Gems (<1k)",
-  breakout: "Breakouts",
-  all: "All Signals",
-};
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
@@ -117,30 +112,19 @@ export async function GET(req: NextRequest) {
           <span style={{ fontSize: "13px", fontFamily: "monospace", color: "#8b949e" }}>{todayStr}</span>
         </div>
 
-        {/* SVG Chart */}
+        {/* SVG Chart + HTML label overlays (Satori does not support SVG <text>) */}
         <div style={{ display: "flex", width: "1072px", height: "380px", position: "relative" }}>
           <svg width={svgW} height={svgH} viewBox={`0 0 ${svgW} ${svgH}`}>
             {layout.yTicks.map((t) => (
-              <g key={`tick-${t.value}`}>
-                <line
-                  x1={margin.left}
-                  y1={t.y}
-                  x2={svgW - margin.right}
-                  y2={t.y}
-                  stroke="#31302f"
-                  strokeWidth={1}
-                />
-                <text
-                  x={margin.left - 10}
-                  y={t.y + 4}
-                  textAnchor="end"
-                  fill="#8b949e"
-                  fontSize="12"
-                  fontFamily="monospace"
-                >
-                  {t.label}
-                </text>
-              </g>
+              <line
+                key={`tick-${t.value}`}
+                x1={margin.left}
+                y1={t.y}
+                x2={svgW - margin.right}
+                y2={t.y}
+                stroke="#31302f"
+                strokeWidth={1}
+              />
             ))}
 
             {layout.trendingZoneY !== null && (
@@ -172,34 +156,80 @@ export async function GET(req: NextRequest) {
                     stroke="#3f3f46"
                     strokeWidth={1}
                   />
-                  <text
-                    x={labelX}
-                    y={s.labelY + 4}
-                    fill={isTop ? "#ffffff" : "#bac3cc"}
-                    fontSize="13"
-                    fontFamily="monospace"
-                    fontWeight={isTop ? 700 : 500}
-                  >
-                    {`${s.repo.name} ${formatVelocity(s.velocity7d)}`}
-                  </text>
                 </g>
               );
             })}
-
-            <text x={margin.left} y={svgH - 6} fill="#8b949e" fontSize="12" fontFamily="monospace">
-              7d ago
-            </text>
-            <text
-              x={svgW - margin.right}
-              y={svgH - 6}
-              textAnchor="end"
-              fill="#8b949e"
-              fontSize="12"
-              fontFamily="monospace"
-            >
-              Today
-            </text>
           </svg>
+
+          {layout.yTicks.map((t) => (
+            <div
+              key={`tick-lbl-${t.value}`}
+              style={{
+                position: "absolute",
+                left: 0,
+                width: `${margin.left - 10}px`,
+                top: `${t.y - 7}px`,
+                display: "flex",
+                justifyContent: "flex-end",
+                color: "#8b949e",
+                fontSize: "12px",
+                fontFamily: "monospace",
+              }}
+            >
+              {t.label}
+            </div>
+          ))}
+
+          {layout.series.map((s) => {
+            const isTop = s.rank === 1;
+            const labelX = svgW - margin.right + 12;
+            return (
+              <div
+                key={`series-lbl-${s.repo.repo_id}`}
+                style={{
+                  position: "absolute",
+                  left: `${labelX}px`,
+                  top: `${s.labelY - 8}px`,
+                  display: "flex",
+                  alignItems: "center",
+                  color: isTop ? "#ffffff" : "#bac3cc",
+                  fontSize: "13px",
+                  fontFamily: "monospace",
+                  fontWeight: isTop ? 700 : 500,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {`${s.repo.name} ${formatVelocity(s.velocity7d)}`}
+              </div>
+            );
+          })}
+
+          <div
+            style={{
+              position: "absolute",
+              left: `${margin.left}px`,
+              top: `${svgH - 18}px`,
+              display: "flex",
+              color: "#8b949e",
+              fontSize: "12px",
+              fontFamily: "monospace",
+            }}
+          >
+            7d ago
+          </div>
+          <div
+            style={{
+              position: "absolute",
+              right: `${margin.right}px`,
+              top: `${svgH - 18}px`,
+              display: "flex",
+              color: "#8b949e",
+              fontSize: "12px",
+              fontFamily: "monospace",
+            }}
+          >
+            Today
+          </div>
         </div>
 
         {/* Footer */}

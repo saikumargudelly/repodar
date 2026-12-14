@@ -1,6 +1,5 @@
 import json
 import math
-import logging
 import asyncio
 from enum import Enum
 from typing import Callable, List, Optional
@@ -8,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_, cast, String, case
+from sqlalchemy import func, or_, String, case
 from pydantic import BaseModel, Field
 from fastapi_cache.decorator import cache
 
@@ -23,6 +22,8 @@ from app.services.radar_constants import (
     compute_winsorized_scores,
     evaluate_sustained_and_spike,
     normalize_vertical,
+    resolve_vertical_categories,
+    vertical_filter_clause,
 )
 
 
@@ -128,16 +129,20 @@ def _extract_primary_language(primary_language: Optional[str], language_breakdow
     return None
 
 
+def _latest_daily_captured_subquery(db: Session, repo_ids: Optional[list[str]] = None):
+    """Subquery yielding (repo_id, max_captured_at) for DailyMetric rows."""
+    q = db.query(
+        DailyMetric.repo_id.label("repo_id"),
+        func.max(DailyMetric.captured_at).label("max_captured_at"),
+    )
+    if repo_ids is not None:
+        q = q.filter(DailyMetric.repo_id.in_(repo_ids))
+    return q.group_by(DailyMetric.repo_id).subquery()
+
+
 def _latest_daily_stars_subquery(db: Session):
     """Latest DailyMetric.stars per repo_id for fallback when stars_snapshot is 0/null."""
-    latest_dm_dates = (
-        db.query(
-            DailyMetric.repo_id.label("repo_id"),
-            func.max(DailyMetric.captured_at).label("max_captured_at"),
-        )
-        .group_by(DailyMetric.repo_id)
-        .subquery()
-    )
+    latest_dm_dates = _latest_daily_captured_subquery(db)
     return (
         db.query(
             DailyMetric.repo_id.label("repo_id"),
@@ -150,6 +155,14 @@ def _latest_daily_stars_subquery(db: Session):
         )
         .group_by(DailyMetric.repo_id)
         .subquery()
+    )
+
+
+def _effective_stars_expr(latest_dm_subq):
+    """Prefer Repository.stars_snapshot when positive, falling back to latest DailyMetric.stars."""
+    return case(
+        (func.coalesce(Repository.stars_snapshot, 0) > 0, Repository.stars_snapshot),
+        else_=func.coalesce(latest_dm_subq.c.latest_stars, 0),
     )
 
 
@@ -532,51 +545,9 @@ _W = {
 assert abs(sum(_W.values()) - 1.0) < 1e-9, "Weights must sum to 1.0"
 
 
-def _compute_velocity_consistency(repo_id: str, db: Session, days: int = 7) -> tuple[float, float, bool]:
-    """Measure whether stars are climbing steadily over the recent N-day window."""
-    window_days = max(int(days or 1), 1)
-
-    # Pull N+1 rows so we can compute N day-over-day gains.
-    rows = (
-        db.query(DailyMetric.captured_at, DailyMetric.stars)
-        .filter(DailyMetric.repo_id == repo_id)
-        .order_by(DailyMetric.captured_at.desc())
-        .limit(window_days + 1)
-        .all()
-    )
-
-    if len(rows) < 2:
-        return 0.0, 0.0, False
-
-    ordered = list(reversed(rows))
-    gains: list[int] = []
-    for (_, prev_stars), (_, curr_stars) in zip(ordered, ordered[1:]):
-        prev = max(int(prev_stars or 0), 0)
-        curr = max(int(curr_stars or 0), 0)
-        gains.append(curr - prev)
-
-    if not gains:
-        return 0.0, 0.0, False
-
-    positive_days = sum(1 for gain in gains if gain > 0)
-    consistency_score = positive_days / len(gains)
-    avg_daily_gain = sum(gains) / len(gains)
-
-    if window_days >= 7:
-        is_sustained = positive_days >= 5
-    else:
-        required_positive_days = max(1, math.ceil(window_days * 0.7))
-        is_sustained = positive_days >= required_positive_days
-
-    return consistency_score, avg_daily_gain, is_sustained
-
-
-def _compute_velocity_consistency_preloaded(metrics: list[tuple], days: int = 7) -> tuple[float, float, bool]:
-    """Measure whether stars are climbing steadily over the recent N-day window using preloaded metrics."""
-    window_days = max(int(days or 1), 1)
-
-    # metrics are sorted descending by captured_at
-    chunk = metrics[:window_days + 1]
+def _score_velocity_gains(rows_newest_first: list[tuple], window_days: int) -> tuple[float, float, bool]:
+    """Compute (consistency_score, avg_daily_gain, is_sustained) from newest-first (captured_at, stars) tuples."""
+    chunk = rows_newest_first[:window_days + 1]
     if len(chunk) < 2:
         return 0.0, 0.0, False
 
@@ -601,6 +572,25 @@ def _compute_velocity_consistency_preloaded(metrics: list[tuple], days: int = 7)
         is_sustained = positive_days >= required_positive_days
 
     return consistency_score, avg_daily_gain, is_sustained
+
+
+def _compute_velocity_consistency(repo_id: str, db: Session, days: int = 7) -> tuple[float, float, bool]:
+    """Measure whether stars are climbing steadily over the recent N-day window."""
+    window_days = max(int(days or 1), 1)
+    rows = (
+        db.query(DailyMetric.captured_at, DailyMetric.stars)
+        .filter(DailyMetric.repo_id == repo_id)
+        .order_by(DailyMetric.captured_at.desc())
+        .limit(window_days + 1)
+        .all()
+    )
+    return _score_velocity_gains(rows, window_days)
+
+
+def _compute_velocity_consistency_preloaded(metrics: list[tuple], days: int = 7) -> tuple[float, float, bool]:
+    """Measure whether stars are climbing steadily over the recent N-day window using preloaded metrics."""
+    window_days = max(int(days or 1), 1)
+    return _score_velocity_gains(metrics, window_days)
 
 
 def _compute_breakout(
@@ -764,6 +754,36 @@ def _overview_cache_key_builder(
     return f"{namespace}:overview:{v}"
 
 
+def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[CategoryMetrics]:
+    """Load pre-aggregated category growth from CategoryMetricDaily with live compute fallback."""
+    latest_cat_date = db.query(func.max(CategoryMetricDaily.date)).scalar()
+    cached = []
+    if latest_cat_date:
+        cached = (
+            db.query(CategoryMetricDaily)
+            .filter_by(date=latest_cat_date, period_days=period_days)
+            .all()
+        )
+    if cached:
+        return [
+            CategoryMetrics(
+                category=c.category,
+                total_stars=c.total_stars,
+                total_contributors=c.total_contributors,
+                total_merged_prs=c.total_merged_prs,
+                weekly_velocity=c.weekly_velocity,
+                mom_growth_pct=c.mom_growth_pct,
+                repo_count=c.repo_count,
+                period_star_gain=c.period_star_gain,
+                period_pr_gain=c.period_pr_gain,
+                avg_open_prs=c.avg_open_prs,
+                trend_composite=c.trend_composite,
+            )
+            for c in sorted(cached, key=lambda x: x.trend_composite, reverse=True)
+        ]
+    return [CategoryMetrics(**c) for c in compute_category_growth(days=period_days)]
+
+
 @router.get("/overview", response_model=OverviewResponse)
 @cache(expire=300, namespace="dashboard", key_builder=_overview_cache_key_builder)
 def get_overview(
@@ -774,16 +794,12 @@ def get_overview(
     Ecosystem overview: category heatmap data, top-10 breakout repos,
     sustainability rankings.
     """
-    from app.routers.search import VERTICAL_CATEGORY_MAP
-
     latest_date = _latest_scored_date(db)
 
     if not isinstance(vertical, str):
         vertical = None
 
-    vertical_cats = None
-    if vertical and vertical.lower() != "all" and vertical in VERTICAL_CATEGORY_MAP:
-        vertical_cats = VERTICAL_CATEGORY_MAP[vertical]
+    vertical_cats = resolve_vertical_categories(vertical)
 
     # Top 10 breakout repos (trend_score > 0)
     breakout_q = (
@@ -806,13 +822,8 @@ def get_overview(
         .filter(ComputedMetric.date == latest_date)
         .filter(ComputedMetric.trend_score > 0)
     )
-    if vertical_cats:
-        breakout_q = breakout_q.filter(
-            or_(
-                Repository.category.in_(vertical_cats),
-                *[Repository.categories.cast(String).ilike(f'%"{c}"%') for c in vertical_cats]
-            )
-        )
+    if (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True)) is not None:
+        breakout_q = breakout_q.filter(v_clause)
     breakout_rows = breakout_q.order_by(ComputedMetric.trend_score.desc()).limit(10).all()
 
     breakout_detected = []
@@ -865,36 +876,7 @@ def get_overview(
             trend_score=ts or 0.0,
         ))
 
-    # Category growth: use today's pre-aggregated cache first (fast), fall back to live compute.
-    # To be timezone-resilient and avoid empty dashboard sections during rollover, fallback to the latest cached date available.
-    latest_cat_date = db.query(func.max(CategoryMetricDaily.date)).scalar()
-    cached_cats = []
-    if latest_cat_date:
-        cached_cats = (
-            db.query(CategoryMetricDaily)
-            .filter_by(date=latest_cat_date, period_days=7)
-            .all()
-        )
-    if cached_cats:
-        cat_metrics = [
-            CategoryMetrics(
-                category=c.category,
-                total_stars=c.total_stars,
-                total_contributors=c.total_contributors,
-                total_merged_prs=c.total_merged_prs,
-                weekly_velocity=c.weekly_velocity,
-                mom_growth_pct=c.mom_growth_pct,
-                repo_count=c.repo_count,
-                period_star_gain=c.period_star_gain,
-                period_pr_gain=c.period_pr_gain,
-                avg_open_prs=c.avg_open_prs,
-                trend_composite=c.trend_composite,
-            )
-            for c in sorted(cached_cats, key=lambda x: x.trend_composite, reverse=True)
-        ]
-    else:
-        category_growth = compute_category_growth()
-        cat_metrics = [CategoryMetrics(**c) for c in category_growth]
+    cat_metrics = _load_category_growth_metrics(db, period_days=7)
 
     if vertical_cats:
         cat_metrics = [c for c in cat_metrics if c.category in vertical_cats]
@@ -995,11 +977,7 @@ async def get_breakout_radar(
     latest_date = await asyncio.to_thread(_latest_scored_date, db)
     subq = _latest_metric_subquery(db, latest_date)
     latest_dm_subq = _latest_daily_stars_subquery(db)
-
-    effective_stars_expr = case(
-        (func.coalesce(Repository.stars_snapshot, 0) > 0, Repository.stars_snapshot),
-        else_=func.coalesce(latest_dm_subq.c.latest_stars, 0),
-    )
+    effective_stars_expr = _effective_stars_expr(latest_dm_subq)
 
     query = (
         db.query(
@@ -1076,16 +1054,8 @@ async def get_breakout_radar(
                 Repository.categories.cast(String).ilike(f"%{cat_clean}%"),
             )
         )
-    elif vertical and vertical.lower() != "all":
-        from app.routers.search import VERTICAL_CATEGORY_MAP
-        if vertical in VERTICAL_CATEGORY_MAP:
-            cats = VERTICAL_CATEGORY_MAP[vertical]
-            query = query.filter(
-                or_(
-                    Repository.category.in_(cats),
-                    *[Repository.categories.cast(String).ilike(f'%"{c}"%') for c in cats]
-                )
-            )
+    elif (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True)) is not None:
+        query = query.filter(v_clause)
 
     # Dynamic sorting
     sort_col_map = {
@@ -1497,10 +1467,7 @@ async def get_early_radar(
         cat_velocity_map = _build_category_velocity_map_uncached(db, latest_date)
     subq = _latest_metric_subquery(db, latest_date)
     latest_dm_subq = _latest_daily_stars_subquery(db)
-    effective_stars_expr = case(
-        (func.coalesce(Repository.stars_snapshot, 0) > 0, Repository.stars_snapshot),
-        else_=func.coalesce(latest_dm_subq.c.latest_stars, 0),
-    )
+    effective_stars_expr = _effective_stars_expr(latest_dm_subq)
 
     q = (
         db.query(
@@ -1553,11 +1520,8 @@ async def get_early_radar(
     if category:
         cats = db_categories_map.get(category, [category])
         q = q.filter(Repository.category.in_(cats))
-    elif vertical and vertical.lower() != "all":
-        from app.routers.search import VERTICAL_CATEGORY_MAP
-        if vertical in VERTICAL_CATEGORY_MAP:
-            cats = VERTICAL_CATEGORY_MAP[vertical]
-            q = q.filter(Repository.category.in_(cats))
+    elif (v_clause := vertical_filter_clause(Repository, vertical)) is not None:
+        q = q.filter(v_clause)
     if language:
         q = q.filter(func.lower(Repository.primary_language) == language.strip().lower())
 
@@ -1745,48 +1709,15 @@ def get_category_metrics(
     available (written at 00:30 UTC by run_daily_scoring), otherwise falls
     back to live SQLite/SQLAlchemy computation.  Cache reads are ~10 ms vs ~200 ms live.
     """
-    from app.routers.search import VERTICAL_CATEGORY_MAP
-
     days = PERIOD_DAYS.get(period, 7)
-
-    # ── Try cache first (fast path) ───────────────────────────────────────
-    # To be timezone-resilient and avoid empty dashboard sections during rollover, fallback to the latest cached date available.
-    latest_cat_date = db.query(func.max(CategoryMetricDaily.date)).scalar()
-    cached = []
-    if latest_cat_date:
-        cached = (
-            db.query(CategoryMetricDaily)
-            .filter_by(date=latest_cat_date, period_days=days)
-            .all()
-        )
-    if cached:
-        results = [
-            CategoryMetrics(
-                category=c.category,
-                total_stars=c.total_stars,
-                total_contributors=c.total_contributors,
-                total_merged_prs=c.total_merged_prs,
-                weekly_velocity=c.weekly_velocity,
-                mom_growth_pct=c.mom_growth_pct,
-                repo_count=c.repo_count,
-                period_star_gain=c.period_star_gain,
-                period_pr_gain=c.period_pr_gain,
-                avg_open_prs=c.avg_open_prs,
-                trend_composite=c.trend_composite,
-            )
-            for c in sorted(cached, key=lambda x: x.trend_composite, reverse=True)
-        ]
-    else:
-        # ── Live compute fallback ─────────────────────────────────────────────
-        growth = compute_category_growth(days=days)
-        results = [CategoryMetrics(**c) for c in growth]
+    results = _load_category_growth_metrics(db, period_days=days)
 
     if not isinstance(vertical, str):
         vertical = None
 
-    if vertical and vertical.lower() != "all" and vertical in VERTICAL_CATEGORY_MAP:
-        vertical_cats = set(VERTICAL_CATEGORY_MAP[vertical])
-        results = [c for c in results if c.category in vertical_cats]
+    if vertical_cats := resolve_vertical_categories(vertical):
+        vertical_set = set(vertical_cats)
+        results = [c for c in results if c.category in vertical_set]
 
     return results
 
@@ -1963,8 +1894,6 @@ async def get_leaderboard(
     Source: Repodar Database (ComputedMetric + DailyMetric history) with fallback
     to GitHub Search API if no tracked repositories match the filter criteria.
     """
-    from app.routers.search import VERTICAL_CATEGORY_MAP
-
     if not isinstance(vertical, str):
         vertical = None
     if not isinstance(category, str):
@@ -2004,14 +1933,8 @@ async def get_leaderboard(
         )
 
     # Apply vertical filter
-    elif vertical and vertical.lower() != "all" and vertical in VERTICAL_CATEGORY_MAP:
-        cats = VERTICAL_CATEGORY_MAP[vertical]
-        repo_q = repo_q.filter(
-            or_(
-                Repository.category.in_(cats),
-                *[Repository.categories.cast(String).ilike(f'%"{c}"%') for c in cats]
-            )
-        )
+    elif (v_clause := vertical_filter_clause(Repository, vertical, include_categories_json=True)) is not None:
+        repo_q = repo_q.filter(v_clause)
 
     # Order by based on time period
     if period == "1d":
@@ -2043,22 +1966,14 @@ async def get_leaderboard(
     if rows:
         # Fetch latest daily metric for each repo in batch
         repo_ids = [r[0].id for r in rows]
-        latest_dm_subq = (
-            db.query(
-                DailyMetric.repo_id,
-                func.max(DailyMetric.captured_at).label("max_captured")
-            )
-            .filter(DailyMetric.repo_id.in_(repo_ids))
-            .group_by(DailyMetric.repo_id)
-            .subquery()
-        )
+        latest_dm_subq = _latest_daily_captured_subquery(db, repo_ids)
         dms = (
             db.query(DailyMetric)
             .filter(DailyMetric.repo_id.in_(repo_ids))
             .join(
                 latest_dm_subq,
                 (DailyMetric.repo_id == latest_dm_subq.c.repo_id) &
-                (DailyMetric.captured_at == latest_dm_subq.c.max_captured)
+                (DailyMetric.captured_at == latest_dm_subq.c.max_captured_at)
             )
             .all()
         )
@@ -2129,7 +2044,6 @@ async def get_leaderboard(
         )
 
     # Fallback to GitHub Search / Trending if DB has no matches
-    import asyncio
     from app.services import github_search
 
     raw_repos = await github_search.search_top_repos(period, limit=limit, category_filter=category, vertical=vertical)
@@ -2247,24 +2161,14 @@ async def get_language_radar(
         )
 
         # Also pull latest DailyMetric for language_breakdown JSON
-        from app.models import DailyMetric
-        # Build a map: repo_id → latest language_breakdown JSON
-        latest_dm_subq = (
-            db.query(
-                DailyMetric.repo_id,
-                func.max(DailyMetric.captured_at).label("max_captured"),
-            )
-            .filter(DailyMetric.repo_id.in_(active_repo_ids))
-            .group_by(DailyMetric.repo_id)
-            .subquery()
-        )
+        latest_dm_subq = _latest_daily_captured_subquery(db, active_repo_ids)
         dm_rows = (
             db.query(DailyMetric.repo_id, DailyMetric.language_breakdown)
             .filter(DailyMetric.repo_id.in_(active_repo_ids))
             .join(
                 latest_dm_subq,
                 (DailyMetric.repo_id == latest_dm_subq.c.repo_id) &
-                (DailyMetric.captured_at == latest_dm_subq.c.max_captured),
+                (DailyMetric.captured_at == latest_dm_subq.c.max_captured_at),
             )
             .all()
         )
@@ -2358,8 +2262,6 @@ async def get_language_radar(
 
 @router.get("/debug-db", dependencies=[Depends(require_admin_key)])
 def debug_db(db: Session = Depends(get_db)):
-    from app.models import Repository, DailyMetric, ComputedMetric
-    from datetime import date
     today = date.today()
     
     today_dm_count = db.query(DailyMetric).filter(func.date(DailyMetric.captured_at) == today).count()

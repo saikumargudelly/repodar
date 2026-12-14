@@ -6,6 +6,8 @@ import math
 from statistics import median
 from typing import Iterable, Optional, Sequence
 
+from sqlalchemy import String, or_
+
 EARLY_VELOCITY_FLOOR = 20
 DEFAULT_VELOCITY_FLOOR = 50
 SPIKE_MEDIAN_MULTIPLIER = 4.0
@@ -21,6 +23,51 @@ VERTICALS: tuple[str, ...] = (
     "Security",
     "OSS Tools",
 )
+
+# Shared vertical-slug -> DB category list used by /overview, /search, /leaderboard, /categories, and filters.
+# /radar itself normalizes every output repo strictly into the 6 canonical VERTICALS above.
+VERTICAL_CATEGORY_MAP: dict[str, list[str]] = {
+    "ai_ml": [
+        "AI / ML", "LLM Models", "LLM Model", "Agent Frameworks", "Agent Framework", "Inference Engines", "Inference Engine",
+        "Fine-tuning Toolkits", "Fine-tuning", "Evaluation Frameworks", "Evaluation Framework", "Vector Databases", "Vector Database",
+        "Model Serving / Runtimes", "Model Serving", "Distributed Compute / Infra", "Distributed Compute",
+        "Model Context Protocol", "MCP Tools", "Agent-to-Agent", "Coding Assistant", "RAG Framework",
+        "Speech & Audio", "Image Generation", "Video Generation",
+        "Multimodal", "Reasoning", "AI Safety", "Prompt Engineering",
+        "Synthetic Data",
+    ],
+    "devtools": ["DevTools"],
+    "web_mobile": ["Web & Mobile", "Web Frameworks", "Web Framework", "Mobile"],
+    "data_infra": [
+        "Data & Infra", "Data & Infrastructure", "Data Engineering", "Data Pipeline",
+        "Vector Databases", "Vector Database", "Database",
+    ],
+    "security": ["Security"],
+    "oss_tools": ["OSS Tools"],
+    "blockchain": ["Blockchain", "Fintech"],
+    "science": ["Science & Research"],
+    "creative": ["Creative & Gaming"],
+}
+
+
+def resolve_vertical_categories(vertical: Optional[str]) -> Optional[list[str]]:
+    """Return DB category names for a non-'all' vertical slug, or None."""
+    if not vertical or vertical.lower() == "all":
+        return None
+    return VERTICAL_CATEGORY_MAP.get(vertical)
+
+
+def vertical_filter_clause(repo_model, vertical: Optional[str], include_categories_json: bool = False):
+    """Build SQLAlchemy filter expression for a vertical slug, or None if unfiltered."""
+    cats = resolve_vertical_categories(vertical)
+    if not cats:
+        return None
+    if not include_categories_json:
+        return repo_model.category.in_(cats)
+    return or_(
+        repo_model.category.in_(cats),
+        *[repo_model.categories.cast(String).ilike(f'%"{c}"%') for c in cats],
+    )
 
 VERTICAL_OVERRIDES: dict[str, str] = {
     "ducklelabs/duckle": "Data & Infra",

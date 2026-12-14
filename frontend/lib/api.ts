@@ -53,8 +53,7 @@ async function apiFetch<T>(path: string, options?: RequestInit, retries = 2): Pr
     path.startsWith("/contributors") ||
     path.startsWith("/repo") ||
     path.startsWith("/snapshots") ||
-    path.startsWith("/reports") ||
-    path.startsWith("/research")
+    path.startsWith("/reports")
   );
 
   const cacheKey = `repodar_api_cache:${path}`;
@@ -642,6 +641,13 @@ export interface EarlyRadarRepo {
 
 // ─── Watchlist ────────────────────────────────────────────────────────────────
 
+export interface LocalWatchlistItem {
+  repo_id: string;
+  owner: string;
+  name: string;
+  github_url: string;
+}
+
 export interface WatchlistItemOut {
   id: string;
   repo_id: string;
@@ -762,19 +768,6 @@ export interface CreateApiKeyBody {
 
 export type DigestFrequency = "realtime" | "daily" | "weekly" | "monthly" | "off";
 
-export interface OnboardingStatus {
-  user_id: string;
-  current_step: "interests" | "watchlist" | "alerts" | "tour" | "complete" | string;
-  onboarding_completed: boolean;
-  selected_verticals: string[];
-  steps_completed: {
-    interests: boolean;
-    watchlist: boolean;
-    alerts: boolean;
-    tour: boolean;
-  };
-}
-
 export interface ProfilePreferences {
   user_id: string;
   email: string | null;
@@ -787,46 +780,6 @@ export interface ProfilePreferencesPatchBody {
   email?: string;
   digest_frequency?: DigestFrequency;
   verticals?: string[];
-}
-
-// ─── A2A Service Catalog ─────────────────────────────────────────────────────
-
-export interface A2ACapability {
-  id: string;
-  service_id: string;
-  name: string;
-  method: string;
-  path: string;
-  description: string | null;
-}
-
-export interface A2AService {
-  id: string;
-  name: string;
-  provider: string | null;
-  base_url: string;
-  description: string | null;
-  version: string | null;
-  categories: string[] | null;
-  status: "active" | "unreachable" | "invalid" | "no_card" | "auth_required" | "rate_limited" | "sleeping" | string;
-  response_latency_ms: number | null;
-  created_at: string | null;
-  last_checked_at: string | null;
-  last_seen_at: string | null;
-  capabilities: A2ACapability[];
-  capability_count: number;
-  // Rich metadata
-  auth_schemes: string[] | null;
-  input_modes: string[] | null;
-  output_modes: string[] | null;
-  documentation_url: string | null;
-  supports_streaming: boolean | null;
-}
-
-export interface RegisterServiceResponse {
-  message: string;
-  service_id: string | null;
-  status: string;
 }
 
 // ─── Report History ───────────────────────────────────────────────────────────
@@ -978,15 +931,6 @@ export interface SavedFilterPreset {
   created_by: string;
 }
 
-export interface ForecastResult {
-  repo_id: string;
-  current_stars: number;
-  forecast_30d: number;
-  forecast_90d: number;
-  breakout_probability: number;
-  growth_label: string;
-}
-
 export interface RecommendedRepo {
   repo_id: string;
   similarity_score: number;
@@ -1002,16 +946,6 @@ export interface AlertRule {
   webhook_url: string | null;
   channels: string[];
   is_active: boolean;
-}
-
-export interface Collection {
-  id: string;
-  title: string;
-  description: string | null;
-  repo_count: number;
-  votes: number;
-  is_public: boolean;
-  created_by: string;
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -1047,12 +981,6 @@ export const api = {
   deleteSavedFilter: (token: string, id: string) =>
     apiFetch<void>(`/filters/presets/${id}`, { method: "DELETE", headers: { "Authorization": `Bearer ${token}` } }),
 
-  // Forecasting — GET /forecast/{owner}/{name}
-  getForecast: (owner: string, name: string, days = 90) =>
-    apiFetch<ForecastResult>(`/forecast/${owner}/${name}?days=${days}`),
-  getBulkForecasts: (repoIds: string[]) =>
-    apiFetch<ForecastResult[]>(`/forecast/bulk/batch?ids=${encodeURIComponent(repoIds.join(','))}`),
-
   // Export — GET /export/repos?format=csv|json&category=...&min_stars=...&active_only=...
   exportReposCsv: (filter?: { category?: string; min_stars?: number; active_only?: boolean }) => {
     const params = new URLSearchParams({ format: "csv" });
@@ -1082,14 +1010,6 @@ export const api = {
     apiFetch<AlertRule>("/alerts/rules", { method: "POST", body: JSON.stringify(rule), headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` } }),
   deleteAlertRule: (token: string, id: string) =>
     apiFetch<void>(`/alerts/rules/${id}`, { method: "DELETE", headers: { "Authorization": `Bearer ${token}` } }),
-
-  // Collections — /collections with Bearer JWT
-  getTrendingCollections: () =>
-    apiFetch<Collection[]>("/collections/trending"),
-  createCollection: (token: string, collection: { title: string; description?: string; repo_ids: string[]; is_public: boolean }) =>
-    apiFetch<Collection>("/collections", { method: "POST", body: JSON.stringify(collection), headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` } }),
-  voteCollection: (token: string, id: string, direction: 1 | -1) =>
-    apiFetch<{ votes: number }>(`/collections/${id}/vote`, { method: "POST", body: JSON.stringify({ direction }), headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` } }),
 
   // ───────────────────────────────────────────────────────────────────────────
 
@@ -1295,44 +1215,6 @@ export const api = {
   getApiKeyStatus: (token: string, keyId: string) =>
     apiFetch<ApiKeyOut>(`/dev/keys/${keyId}/status`, { headers: { "Authorization": `Bearer ${token}` } }),
 
-  // Onboarding
-  getOnboardingStatus: (token: string) =>
-    apiFetch<OnboardingStatus>("/onboarding/status", { headers: { "Authorization": `Bearer ${token}` } }),
-  saveOnboardingInterests: (token: string, verticals: string[]) =>
-    apiFetch<OnboardingStatus>("/onboarding/interests", {
-      method: "POST",
-      body: JSON.stringify({ verticals }),
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-    }),
-  saveOnboardingWatchlist: (token: string, repos: string[]) =>
-    apiFetch<{ created: number; current_step: string }>("/onboarding/watchlist", {
-      method: "POST",
-      body: JSON.stringify({ repos }),
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-    }),
-  saveOnboardingAlerts: (token: string, body: { email: string; frequency: DigestFrequency }) =>
-    apiFetch<{ saved: boolean; current_step: string }>("/onboarding/alerts", {
-      method: "POST",
-      body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-    }),
-  completeOnboarding: (token: string) =>
-    apiFetch<OnboardingStatus>("/onboarding/complete", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${token}` },
-    }),
-  skipOnboarding: (token: string) =>
-    apiFetch<OnboardingStatus>("/onboarding/skip", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${token}` },
-    }),
-  resetOnboarding: (token: string) =>
-    apiFetch<OnboardingStatus>("/onboarding/reset", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${token}` },
-    }),
-
-
   // Report History
   getReportHistory: (periodType?: string) => {
     const qs = periodType ? `?period_type=${periodType}` : "";
@@ -1340,24 +1222,6 @@ export const api = {
   },
   getReportById: (id: number) =>
     apiFetch<Record<string, unknown>>(`/reports/history/${id}`),
-
-  // A2A Services
-  getServices: (params?: { category?: string; provider?: string; status?: string; limit?: number }) => {
-    const qs = new URLSearchParams();
-    if (params?.category) qs.set("category", params.category);
-    if (params?.provider) qs.set("provider", params.provider);
-    if (params?.status) qs.set("status", params.status);
-    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
-    return apiFetch<A2AService[]>(`/services?${qs}`);
-  },
-  getService: (id: string) => apiFetch<A2AService>(`/services/${id}`),
-  registerService: (url: string) =>
-    apiFetch<RegisterServiceResponse>("/services/register", {
-      method: "POST",
-      body: JSON.stringify({ url }),
-    }),
-  searchServices: (capability: string, limit = 20) =>
-    apiFetch<A2AService[]>(`/services/search?capability=${encodeURIComponent(capability)}&limit=${limit}`),
 
   // Releases (Feature 7)
   getReleases: (repoId: string, limit = 10) =>
@@ -1399,258 +1263,7 @@ export const api = {
     apiFetch<EcosystemRelationship[]>(`/related-technologies/${repo}`),
   generateEcosystemReport: (repo: string) =>
     apiFetch<{ content_md: string }>(`/ecosystem/${repo}/report`, { method: "POST" }),
-
-  // ── Research Mode ────────────────────────────────────────────────────────
-  research: {
-    // token = Clerk JWT from useAuth().getToken()
-    createSession: (token: string, title?: string, description?: string, verticals?: string[]) =>
-      apiFetch<ResearchSession>("/research/sessions", {
-        method: "POST",
-        // user_id is now derived server-side from the JWT — not sent in body
-        body: JSON.stringify({ title: title ?? "Untitled Research", description, verticals: verticals ?? [] }),
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      }),
-
-    listSessions: (token: string) =>
-      apiFetch<ResearchSession[]>("/research/sessions", {
-        headers: { "Authorization": `Bearer ${token}` },
-      }),
-
-    getSession: (id: string, token: string) =>
-      apiFetch<ResearchSessionDetail>(`/research/sessions/${id}`, {
-        headers: { "Authorization": `Bearer ${token}` },
-      }),
-
-    updateSession: (id: string, token: string, patch: { title?: string; description?: string; verticals?: string[] }) =>
-      apiFetch<ResearchSession>(`/research/sessions/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify(patch),
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      }),
-
-    deleteSession: (id: string, token: string) =>
-      apiFetch<void>(`/research/sessions/${id}`, {
-        method: "DELETE",
-        headers: { "Authorization": `Bearer ${token}` },
-      }),
-
-    sendMessage: (sessionId: string, token: string, content: string, tier?: string) =>
-      apiFetch<ResearchAgentMessage>(`/research/sessions/${sessionId}/message`, {
-        method: "POST",
-        // user_id removed from body — derived from JWT on backend
-        body: JSON.stringify({ content, user_tier: tier ?? "free" }),
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      }),
-
-    /**
-     * Returns the SSE stream URL.
-     * NOTE: EventSource does not support custom headers, so the Clerk token
-     * is passed as a query parameter ("__token"). The backend reads it from
-     * the Authorization header OR the __token query param.
-     * IMPORTANT: The stream endpoint on the backend must be updated to also
-     * read Authorization from the __token query param for SSE compatibility.
-     */
-    streamUrl: (sessionId: string, token: string, message: string, tier?: string) => {
-      return (
-        `${BASE}/research/sessions/${sessionId}/stream` +
-        `?message=${encodeURIComponent(message)}` +
-        `&user_tier=${tier ?? "free"}` +
-        `&__token=${encodeURIComponent(token)}`
-      );
-    },
-
-    transcribeSpeech: async (token: string, audioBlob: Blob, filename = "speech.webm", model = "whisper-large-v3-turbo") => {
-      const form = new FormData();
-      form.append("file", audioBlob, filename);
-      form.append("model", model);
-      // user_id removed — JWT carries identity
-      const res = await fetch(`${BASE}/research/stt/transcribe`, {
-        method: "POST",
-        body: form,
-        headers: { "Authorization": `Bearer ${token}` },
-      });
-
-      if (!res.ok) {
-        let detail = "Speech transcription failed.";
-        try {
-          const body = await res.json();
-          if (typeof body?.detail === "string") {
-            detail = body.detail;
-          }
-        } catch {
-          // keep fallback detail
-        }
-        throw new Error(detail);
-      }
-
-      return await res.json() as ResearchSpeechToText;
-    },
-
-    pinRepo: (sessionId: string, token: string, repoFullName: string, repoData: Record<string, unknown>, note?: string, stage?: string) =>
-      apiFetch<ResearchPin>(`/research/sessions/${sessionId}/pins`, {
-        method: "POST",
-        // user_id removed from body — derived from JWT
-        body: JSON.stringify({ repo_full_name: repoFullName, repo_data: repoData, note, stage: stage ?? "watch" }),
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      }),
-
-    unpinRepo: (sessionId: string, token: string, pinId: string) =>
-      apiFetch<void>(`/research/sessions/${sessionId}/pins/${pinId}`, {
-        method: "DELETE",
-        headers: { "Authorization": `Bearer ${token}` },
-      }),
-
-    updatePin: (sessionId: string, token: string, pinId: string, patch: { note?: string; stage?: string }) =>
-      apiFetch<ResearchPin>(`/research/sessions/${sessionId}/pins/${pinId}`, {
-        method: "PATCH",
-        // user_id removed from body — derived from JWT
-        body: JSON.stringify(patch),
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      }),
-
-    generateReport: (sessionId: string, token: string) =>
-      apiFetch<{ content_md: string; repos_count: number; generated_at: string }>(`/research/sessions/${sessionId}/report`, {
-        method: "POST",
-        body: JSON.stringify({}),  // user_id removed — derived from JWT
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      }),
-
-    getReport: (sessionId: string, token: string) =>
-      apiFetch<{ content_md: string; repos_count: number; generated_at: string }>(`/research/sessions/${sessionId}/report`, {
-        headers: { "Authorization": `Bearer ${token}` },
-      }),
-
-    createShare: (sessionId: string, token: string, ttlDays?: number) =>
-      apiFetch<{ token: string; share_url: string; expires_at: string | null }>(`/research/sessions/${sessionId}/share`, {
-        method: "POST",
-        body: JSON.stringify({ ttl_days: ttlDays ?? 7 }),  // user_id removed
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-      }),
-
-    getShared: (shareToken: string) =>
-      apiFetch<ResearchSharedView>(`/research/share/${shareToken}`),
-
-    generateBlog: (
-      sessionId: string,
-      token: string,
-      platform: "reddit" | "twitter" | "linkedin",
-      repo: Record<string, unknown>,
-      niche?: string,
-    ) =>
-      apiFetch<{ platform: string; content: string; repo_name: string }>(
-        `/research/sessions/${sessionId}/blog`,
-        {
-          method: "POST",
-          body: JSON.stringify({ platform, repo, niche: niche ?? "" }),  // user_id removed
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        }
-      ),
-  },
 };
-
-// ── Research Mode Types ──────────────────────────────────────────────────────
-
-export interface ResearchSession {
-  id: string;
-  title: string;
-  description: string | null;
-  verticals: string[];
-  message_count: number;
-  pin_count: number;
-  has_report: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ResearchMessage {
-  id: string;
-  role: "user" | "agent";
-  content: string;
-  intent: string | null;
-  github_query: string | null;
-  query_explanation: string | null;
-  repos: ResearchRepo[];
-  confidence: number | null;
-  created_at: string;
-}
-
-export interface ResearchAgentMessage extends ResearchMessage {
-  suggested_follow_ups: string[];
-}
-
-export interface ResearchPin {
-  id: string;
-  repo_full_name: string;
-  repo_data: ResearchRepo;
-  note: string | null;
-  stage: "watch" | "evaluate" | "track" | "dismiss";
-  pinned_at: string;
-}
-
-export interface ResearchSessionDetail extends ResearchSession {
-  messages: ResearchMessage[];
-  pins: ResearchPin[];
-  report: { content_md: string; generated_at: string; repos_count: number } | null;
-}
-
-export interface ResearchRepo {
-  repo_id?: number;
-  owner: string;
-  name: string;
-  full_name: string;
-  description: string;
-  github_url: string;
-  primary_language: string;
-  stars: number;
-  forks: number;
-  open_issues: number;
-  watchers: number;
-  topics: string[];
-  license: string;
-  is_fork: boolean;
-  archived: boolean;
-  age_days: number;
-  pushed_at: string;
-  created_at: string;
-  velocity_proxy: number;
-  momentum: number;
-  trend_label: "HIGH" | "MID" | "LOW";
-  confidence_score?: number;
-  confidence_level?: string;
-  confidence_reason?: string;
-  risk_score?: number;
-  risk_factors?: string[];
-  evidence_citations?: string[];
-  has_ci_cd?: boolean;
-  has_tests?: boolean;
-  license_category?: string;
-  readme_len?: number;
-}
-
-export interface ResearchSharedView {
-  title: string;
-  description: string | null;
-  created_at: string;
-  pins: ResearchPin[];
-  report: { content_md: string; generated_at: string; repos_count: number } | null;
-  message_count: number;
-}
-
-// SSE event types emitted by the stream endpoint
-export type ResearchSSEEvent =
-  | { type: "status"; text: string }
-  | { type: "query_explanation"; text: string }
-  | { type: "repos"; data: ResearchRepo[] }
-  | { type: "token"; text: string }
-  | { type: "done"; data: { follow_ups: string[]; intent: string; github_query: string; query_explanation: string; confidence: number } | string }
-  | { type: "error"; text: string };
-
-export interface ResearchSpeechToText {
-  text: string;
-  model: string;
-  language: string | null;
-  duration_seconds: number | null;
-}
 
 export interface EcosystemRelationship {
   related_repo: string;

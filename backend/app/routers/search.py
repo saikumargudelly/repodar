@@ -13,47 +13,26 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 import aiohttp
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi_cache.decorator import cache
 from pydantic import BaseModel
-from sqlalchemy import or_, cast
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.services.radar_constants import VERTICAL_CATEGORY_MAP, resolve_vertical_categories
 from app.utils.db import get_latest_metric_subquery, get_latest_daily_metric_subquery
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/search", tags=["Search"])
 
-from app.utils.llm import sync_chat_completion, async_chat_completion, GROQ_API_KEY
+from app.utils.llm import async_chat_completion, GROQ_API_KEY
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
 
 _GITHUB_HEADERS = {
     "Authorization": f"Bearer {GITHUB_TOKEN}",
     "Accept": "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
-}
-
-# Map vertical names → DB category substrings (ilike matching in the query)
-VERTICAL_CATEGORY_MAP: dict[str, list[str]] = {
-    "ai_ml": [
-        "AI / ML", "LLM Models", "LLM Model", "Agent Frameworks", "Agent Framework", "Inference Engines", "Inference Engine",
-        "Fine-tuning Toolkits", "Fine-tuning", "Evaluation Frameworks", "Evaluation Framework", "Vector Databases", "Vector Database",
-        "Model Serving / Runtimes", "Model Serving", "Distributed Compute / Infra", "Distributed Compute",
-        "Model Context Protocol", "MCP Tools", "Agent-to-Agent", "Coding Assistant", "RAG Framework",
-        "Speech & Audio", "Image Generation", "Video Generation",
-        "Multimodal", "Reasoning", "AI Safety", "Prompt Engineering",
-        "Synthetic Data",
-    ],
-    "devtools":    ["DevTools"],
-    "web_mobile":  ["Web & Mobile", "Web Frameworks", "Web Framework", "Mobile"],
-    "data_infra":  ["Data & Infra", "Data & Infrastructure", "Data Engineering", "Data Pipeline",
-                   "Vector Databases", "Vector Database", "Database"],
-    "security":    ["Security"],
-    "oss_tools":   ["OSS Tools"],
-    "blockchain":  ["Blockchain", "Fintech"],
-    "science":     ["Science & Research"],
-    "creative":    ["Creative & Gaming"],
 }
 
 TIME_WINDOW_DAYS: dict[str, int] = {"7d": 7, "30d": 30, "90d": 90, "365d": 365}
@@ -526,8 +505,7 @@ async def natural_language_search(
         )
 
         # ── Vertical filter via category matching ─────────────────────────────
-        if filters.vertical and filters.vertical in VERTICAL_CATEGORY_MAP:
-            cats = VERTICAL_CATEGORY_MAP[filters.vertical]
+        if cats := resolve_vertical_categories(filters.vertical):
             repo_q = repo_q.filter(Repository.category.in_(cats))
 
         # ── Language filter ────────────────────────────────────────────────────

@@ -2,14 +2,14 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import type { RaceMode } from "@/lib/breakoutRaceMath";
-import { formatAsOfTimestamp } from "@/lib/formatters";
+import { formatAsOfTimestamp, formatRelativeTimestamp } from "@/lib/formatters";
 import {
   RADAR_VERTICALS,
   RadarSortKey,
   RadarStage,
   SORT_OPTIONS,
   STAGE_OPTIONS,
-} from "./radarConstants";
+} from "@/lib/radarConstants";
 
 interface RadarHeaderProps {
   signalCount: number;
@@ -104,16 +104,7 @@ export function RadarHeader({
     };
   }, [exportOpen, scoreInfoOpen]);
 
-  const updatedMs = updatedAt ? Date.parse(updatedAt) : NaN;
-  const diffMs = Number.isFinite(updatedMs) ? Math.max(0, Date.now() - updatedMs) : NaN;
-  const relativeUpdated = Number.isFinite(diffMs)
-    ? diffMs < 60 * 60 * 1000
-      ? `${Math.max(1, Math.floor(diffMs / 60_000))}m ago`
-      : diffMs < 24 * 60 * 60 * 1000
-        ? `${Math.floor(diffMs / 3_600_000)}h ago`
-        : `${Math.floor(diffMs / 86_400_000)}d ago`
-    : "recently";
-  const isStale = Number.isFinite(diffMs) && diffMs > 6 * 60 * 60 * 1000;
+  const { label: relativeUpdated, isStale } = formatRelativeTimestamp(updatedAt);
   const absoluteUtc = updatedAt ? formatAsOfTimestamp(updatedAt) : undefined;
 
   return (

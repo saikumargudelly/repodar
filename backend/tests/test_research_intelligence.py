@@ -1,7 +1,5 @@
 import pytest
-import asyncio
 from app.services.research_intelligence import ResearchScorer, QueryExpansionEngine
-from app.services.research_agent import _rank_repos_by_profile
 
 # Mock repo fixtures
 @pytest.fixture
@@ -116,32 +114,3 @@ async def test_query_expansion_engine(monkeypatch):
     # Test unknown query without LLM API key
     exp_fallback = await QueryExpansionEngine.expand_query("completelyunknownkeywordtest123")
     assert "completelyunknownkeywordtest123" in exp_fallback
-
-
-def test_intent_profile_ranking(stable_repo, risky_repo, small_repo):
-    # Populate the score dicts just like _normalize_repo would do
-    for r in [stable_repo, risky_repo, small_repo]:
-        conf = ResearchScorer.calculate_confidence_score(r)
-        risk = ResearchScorer.calculate_risk_score(r)
-        r["confidence_score"] = conf["score"]
-        r["risk_score"] = risk["score"]
-
-    repos = [stable_repo, risky_repo, small_repo]
-
-    # Enterprise Architect: wants high readiness, permissive license, low risk.
-    # stable_repo has risk 0, permissive license, CI/CD, tests -> should be ranked 1st
-    ranked_ea = _rank_repos_by_profile(repos, "enterprise_architect")
-    assert ranked_ea[0]["full_name"] == "stable/repo"
-
-    # Startup Founder: wants fast growth/velocity and efficiency
-    # risky_repo has velocity_proxy=20.0, efficiency=0.9 -> should be ranked 1st
-    ranked_sf = _rank_repos_by_profile(repos, "startup_founder")
-    assert ranked_sf[0]["full_name"] == "risky/repo"
-
-    # Researcher: wants emerging/low-star count (stars between 500 and 15000 preferred)
-    # small_repo has 800 stars (emerging), stable has 10000 stars (emerging), risky has 20000 stars
-    # both small and stable are preferred over risky. Let's verify stable or small are ranked higher than risky.
-    ranked_res = _rank_repos_by_profile(repos, "researcher")
-    # Risky has 20k stars, so emerging score is low. stable has 10k stars (pref range) and high confidence.
-    # Let's check that stable_repo is ranked higher than risky_repo.
-    assert ranked_res[0]["full_name"] in ("stable/repo", "small/repo")

@@ -12,9 +12,8 @@ from datetime import date, datetime, timezone, timedelta
 from collections import defaultdict
 
 from sqlalchemy import func
-from app.database import SessionLocal, engine
+from app.database import SessionLocal
 from app.models import Repository, DailyMetric, ComputedMetric, TrendAlert, CategoryMetricDaily
-from app.models.watchlist import WatchlistItem
 from app.services.alert_engine import evaluate_alert_rules
 
 logger = logging.getLogger(__name__)
@@ -978,15 +977,8 @@ def run_daily_scoring() -> dict:
                             )
                             for rule in repo_rules
                         ]
+                        # Legacy breakout_probability rules evaluate safely to False without forecasting
                         forecast_values = None
-                        if any((rule.condition or "").startswith("breakout_probability") for rule in repo_rules):
-                            from app.services.forecasting import compute_forecast
-                            fc = compute_forecast(
-                                repo.id,
-                                [r["stars"] or 0 for r in df],
-                                [r["daily_star_delta"] for r in df],
-                            )
-                            forecast_values = {"breakout_probability": fc.breakout_probability}
                         rule_jobs.append((repo_ns, cm_ns, dm_ns, rules_ns, forecast_values))
 
                     scored += 1

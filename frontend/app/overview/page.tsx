@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import {
   api, Period, Vertical, CategoryMetrics, SustainabilityEntry, LeaderboardEntry,
-  RadarRepo, AlertResponse,
+  RadarRepo, AlertResponse, LocalWatchlistItem,
 } from "@/lib/api";
 import { StatusDot } from "@/components/ui/StatusDot";
 import { ModernCategoryCards } from "@/components/charts/ModernCategoryCards";
@@ -101,15 +101,8 @@ const VERTICAL_SUB_CATEGORIES: Record<string, string[]> = {
 
 // ─── Watchlist hook (localStorage) ───────────────────────────────────────────
 
-interface WatchlistItem {
-  repo_id: string;
-  owner: string;
-  name: string;
-  github_url: string;
-}
-
 function useWatchlist() {
-  const [items, setItems] = useState<WatchlistItem[]>([]);
+  const [items, setItems] = useState<LocalWatchlistItem[]>([]);
 
   useEffect(() => {
     try {
@@ -118,12 +111,12 @@ function useWatchlist() {
     } catch { /* ignore */ }
   }, []);
 
-  const save = useCallback((next: WatchlistItem[]) => {
+  const save = useCallback((next: LocalWatchlistItem[]) => {
     setItems(next);
     localStorage.setItem("repodar_watchlist", JSON.stringify(next));
   }, []);
 
-  const toggle = useCallback((item: WatchlistItem) => {
+  const toggle = useCallback((item: LocalWatchlistItem) => {
     setItems((prev) => {
       const exists = prev.some((x) => x.repo_id === item.repo_id);
       const next = exists ? prev.filter((x) => x.repo_id !== item.repo_id) : [...prev, item];

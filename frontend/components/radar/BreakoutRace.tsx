@@ -3,12 +3,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { RadarRepo } from "@/lib/api";
 import { computeBreakoutRaceLayout, RaceMode, RaceSeries, RaceStage } from "@/lib/breakoutRaceMath";
-import { formatVelocity } from "@/lib/formatters";
 
 interface BreakoutRaceProps {
   repos: RadarRepo[];
   stage: RaceStage;
-  vertical: string;
   mode?: RaceMode;
   isLoading?: boolean;
   hoveredRepoId: string | null;
@@ -38,7 +36,6 @@ function formatFactualClauses(repo: RadarRepo): string {
 export function BreakoutRace({
   repos,
   stage,
-  vertical,
   mode: controlledMode,
   isLoading = false,
   hoveredRepoId,
