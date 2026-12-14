@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useAuthSession } from "@/lib/useAuthSession";
@@ -13,6 +13,12 @@ import { Skeleton } from "@/components/ui/Skeleton";
 
 export default function WatchlistPage() {
   const { isLoaded, userId, token, isReady } = useAuthSession();
+  const [authTimedOut, setAuthTimedOut] = useState(false);
+  useEffect(() => {
+    if (isLoaded) return;
+    const t = setTimeout(() => setAuthTimedOut(true), 1200);
+    return () => clearTimeout(t);
+  }, [isLoaded]);
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editThreshold, setEditThreshold] = useState<string>("");
@@ -61,7 +67,7 @@ export default function WatchlistPage() {
     setEditWebhook(item.notify_webhook ?? "");
   };
 
-  if (!isLoaded) {
+  if (!isLoaded && !authTimedOut) {
     return (
       <div className="page-root">
         <div style={{ color: "var(--text-secondary)", fontSize: "13px" }}>Loading account...</div>

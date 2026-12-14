@@ -106,15 +106,26 @@ def _today_utc() -> date:
     return datetime.now(timezone.utc).date()
 
 
+def _parse_github_created_at(created_at_str: str | None) -> datetime | None:
+    """Parse an ISO-8601 GitHub creation timestamp into a naive UTC datetime."""
+    if not created_at_str or not isinstance(created_at_str, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
+    except Exception:
+        return None
+
+
 def _calc_age_days(created_at_str: str) -> int:
     """Calculate repo age in days from ISO timestamp string."""
-    if not created_at_str:
+    created = _parse_github_created_at(created_at_str)
+    if created is None:
         return 0
-    try:
-        created = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
-        return (datetime.now(timezone.utc) - created).days
-    except Exception:
-        return 0
+    now_naive = datetime.now(timezone.utc).replace(tzinfo=None)
+    return max((now_naive - created).days, 0)
 
 
 # ─── Auto-discovery ───────────────────────────────────────────────────────────
@@ -155,11 +166,14 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
             Repository.owner,
             Repository.name,
             Repository.is_active,
+            Repository.age_days,
+            Repository.github_created_at,
         ).all()
         existing_map = {f"{r.owner.lower()}/{r.name.lower()}": r for r in _repo_rows}
 
         active_to_refresh_ids = []
         inactive_to_reactivate_ids = []
+        existing_age_updates = []
         new_repos = []
 
         for slug, repo_data in seen_slugs.items():
@@ -173,6 +187,9 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
                 if not owner or not name:
                     continue
 
+                gh_created_at = _parse_github_created_at(repo_data.get("created_at"))
+                computed_age = max((now - gh_created_at).days, 0) if gh_created_at else 0
+
                 existing = existing_map.get(f"{owner.lower()}/{name.lower()}")
 
                 if existing:
@@ -182,6 +199,12 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
                     else:
                         inactive_to_reactivate_ids.append(existing.id)
                         reactivated += 1
+                    if gh_created_at and (existing.github_created_at is None or (existing.age_days or 0) == 0):
+                        existing_age_updates.append({
+                            "id": existing.id,
+                            "github_created_at": gh_created_at,
+                            "age_days": computed_age,
+                        })
                 else:
                     from app.services.ecosystem import EcosystemClassifier
                     inferred_cat, inferred_cats = EcosystemClassifier.infer_category(repo_data)
@@ -204,6 +227,8 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
                         description=description,
                         github_url=repo_data.get("html_url", f"https://github.com/{owner}/{name}"),
                         primary_language=language,
+                        github_created_at=gh_created_at,
+                        age_days=computed_age,
                         source="auto_discovered",
                         is_active=True,
                         is_archived=repo_data.get("archived", False),
@@ -235,6 +260,8 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
                 {Repository.last_seen_trending: now, Repository.is_active: True},
                 synchronize_session=False
             )
+        if existing_age_updates:
+            db.bulk_update_mappings(Repository, existing_age_updates)
         if new_repos:
             db.bulk_save_objects(new_repos)
 
@@ -302,6 +329,8 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
             Repository.primary_language,
             Repository.topics,
             Repository.stars_snapshot,
+            Repository.age_days,
+            Repository.github_created_at,
         ).filter(Repository.is_active == True).all()  # noqa: E712
         
         today_start = datetime.combine(today, datetime.min.time())
@@ -436,17 +465,22 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
                     
                     from app.services.ecosystem import EcosystemClassifier
                     inferred_cat, inferred_cats = EcosystemClassifier.infer_category(temp_repo)
-                    
-                    repo_updates.append({
+
+                    gh_created_at = _parse_github_created_at(m.get("repo_created_at")) or repo.github_created_at
+                    repo_update_payload = {
                         "id": repo.id,
-                        "age_days": _calc_age_days(m.get("repo_created_at", "")),
                         "primary_language": lang_val,
                         "topics": topics_val,
                         "category": inferred_cat,
                         "categories": inferred_cats,
                         "stars_snapshot": m.get("stars", 0),
-                        "last_fetched_at": now
-                    })
+                        "last_fetched_at": now,
+                    }
+                    if gh_created_at is not None:
+                        repo_update_payload["github_created_at"] = gh_created_at
+                        repo_update_payload["age_days"] = max((now - gh_created_at).days, 0)
+
+                    repo_updates.append(repo_update_payload)
 
             except Exception as e:
                 logger.error(f"Failed to prepare metric for repo {repo_id}: {e}")
@@ -936,3 +970,5 @@ async def _enrich_contributors_and_forks(repos: list, today) -> None:
         await run_in_pipeline_thread(
             _persist_enriched_data_sync, fetched_data, today, now
         )
+
+# TODO(trending-scraper): Scrape github.com/trending daily and persist median trailing-3d velocity to populate trending_median_velocity.

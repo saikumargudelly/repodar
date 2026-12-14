@@ -20,6 +20,7 @@ import { ModernPRChart } from "@/components/charts/ModernPRChart";
 import { ModernCategoryTrendScore } from "@/components/charts/ModernCategoryTrendScore";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatCompactNumber } from "@/lib/utils";
+import { formatAsOfTimestamp, formatRepoAge } from "@/lib/formatters";
 import { categoryColor as getCategoryColor } from "@/lib/chartColors";
 
 
@@ -1368,7 +1369,7 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
                 <div>
                   <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Age</span>
                   <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                    {selectedRepo.age_days}d
+                    {formatRepoAge(selectedRepo.age_days)}
                   </span>
                 </div>
               </div>
@@ -1765,7 +1766,10 @@ export default function OverviewPage() {
   // Load user's preferred verticals from profile preferences (authoritative source,
   // same data the Profile page shows). Falls back silently — keeps defaults on error.
   useEffect(() => {
-    if (!authLoaded) return;
+    if (!authLoaded) {
+      const timer = setTimeout(() => setPrefsReady(true), 1200);
+      return () => clearTimeout(timer);
+    }
     // Auth settled but no session — nothing to fetch, unblock render
     if (!isReady || !token) { setPrefsReady(true); return; }
     api.getProfilePreferences(token)
@@ -1975,7 +1979,7 @@ export default function OverviewPage() {
             alignItems: "center",
             gap: "8px",
           }}>
-            <span>As of {overview.as_of} · {PERIODS.find(p => p.key === period)?.label ?? period} · {verticalLabel === "All" ? "All Ecosystem" : verticalLabel}</span>
+            <span>As of {formatAsOfTimestamp(overview.as_of)} · {PERIODS.find(p => p.key === period)?.label ?? period} · {verticalLabel === "All" ? "All Ecosystem" : verticalLabel}</span>
             {showMine && (
               <span style={{
                 display: "inline-flex",
@@ -2081,7 +2085,7 @@ export default function OverviewPage() {
             label={`#1 — ${PERIODS.find(p => p.key === period)?.label ?? period} Momentum`}
             value={topLeaderEntry ? `${topLeaderEntry.owner}/${topLeaderEntry.name}` : "—"}
             sub={topLeaderEntry
-              ? `★ ${topLeaderEntry.current_stars.toLocaleString()} stars`
+              ? `${topLeaderEntry.current_stars.toLocaleString()} stars`
               : undefined}
             href={topLeaderEntry ? `/repo/${topLeaderEntry.owner}/${topLeaderEntry.name}` : undefined}
             trend="up"

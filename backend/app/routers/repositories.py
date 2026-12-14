@@ -703,11 +703,9 @@ def _upsert_repo_record(owner: str, name: str, inferred_category: str, gh_data: 
             func.lower(Repository.name) == name.lower()
         ).first()
 
-        created_at_str = gh_data.get("created_at", "")
-        try:
-            age_days = (datetime.now(timezone.utc) - datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))).days
-        except Exception:
-            age_days = 0
+        from app.services.ingestion import _parse_github_created_at
+        gh_created_at = _parse_github_created_at(gh_data.get("created_at"))
+        age_days = max((now - gh_created_at).days, 0) if gh_created_at else None
 
         topics_list = gh_data.get("topics", [])
 
@@ -722,7 +720,8 @@ def _upsert_repo_record(owner: str, name: str, inferred_category: str, gh_data: 
                 primary_language=gh_data.get("language"),
                 source="on_demand",
                 is_active=True,
-                age_days=age_days,
+                github_created_at=gh_created_at,
+                age_days=age_days if age_days is not None else 0,
                 discovered_at=now,
                 last_seen_trending=now,
             )
@@ -731,7 +730,9 @@ def _upsert_repo_record(owner: str, name: str, inferred_category: str, gh_data: 
             db.add(repo)
             db.flush()
         else:
-            repo.age_days = age_days
+            if gh_created_at is not None:
+                repo.github_created_at = gh_created_at
+                repo.age_days = age_days if age_days is not None else repo.age_days
             repo.is_active = True
             repo.last_seen_trending = now
             if gh_data.get("language") and not repo.primary_language:

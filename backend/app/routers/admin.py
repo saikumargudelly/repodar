@@ -164,7 +164,7 @@ async def trigger_backfill(background_tasks: BackgroundTasks):
         from app.database import SessionLocal
         from app.models import Repository
         from app.services.github_client import fetch_repo_metrics
-        from app.services.ingestion import _calc_age_days
+        from app.services.ingestion import _parse_github_created_at
 
         log = logging.getLogger("app.admin.backfill")
         
@@ -198,7 +198,10 @@ async def trigger_backfill(background_tasks: BackgroundTasks):
                 if repo_id not in repo_map:
                     continue
                 repo = repo_map[repo_id]
-                repo.age_days = _calc_age_days(m.get("repo_created_at", ""))
+                gh_created_at = _parse_github_created_at(m.get("repo_created_at"))
+                if gh_created_at is not None:
+                    repo.github_created_at = gh_created_at
+                    repo.age_days = max((now - gh_created_at).days, 0)
                 repo.stars_snapshot = m.get("stars", 0)
                 if m.get("primary_language"):
                     repo.primary_language = m["primary_language"]

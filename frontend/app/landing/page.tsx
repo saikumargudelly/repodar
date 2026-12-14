@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { formatAsOfTimestamp } from "@/lib/formatters";
 import { HealthBadge } from "@/components/repo/HealthBadge";
 import Logo from "@/components/Logo";
 
@@ -1014,7 +1015,7 @@ export default function LandingPage() {
               <span>•</span>
               <span>{overview?.total_repos ? `${overview.total_repos.toLocaleString()} Repos Monitored` : "Open-Source Radar"}</span>
               <span>•</span>
-              <span>Last Sync: {overview?.as_of || "—"}</span>
+              <span>Last Sync: {formatAsOfTimestamp(overview?.as_of)}</span>
             </div>
           </div>
         </footer>

@@ -373,15 +373,34 @@ export interface RadarRepo {
   category: string;
   categories?: string[] | null;
   github_url: string;
+  description?: string | null;
   trend_score: number;
   acceleration: number;
   star_velocity_7d: number;
+  star_velocity_30d?: number;
+  breakout_score?: number;
+  breakout_score_normalized?: number;
+  vel?: number;
+  daily_vel_series?: (number | null)[];
+  is_spike?: boolean;
+  is_sustained?: boolean;
+  momentum_stage?: string;
   sustainability_label: string;
   sustainability_score: number;
-  age_days: number;
+  sustainability_status?: string;
+  age_days: number | null;
   stars: number;
   topics: string[] | null;
   primary_language: string | null;
+  sparkline?: number[];
+  daily_deltas?: number[];
+  acceleration_ratio?: number;
+  breakout_percentile?: number;
+  new_contributors_7d?: number | null;
+  latest_release_tag?: string | null;
+  latest_release_days_ago?: number | null;
+  trending_median_velocity?: number | null;
+  updated_at?: string | null;
 }
 
 export interface WeeklyReport {
@@ -606,6 +625,11 @@ export interface EarlyRadarRepo {
   contributor_growth_rate?: number;
   sustainability_score?: number;
   breakout_score?: number;
+  breakout_score_normalized?: number;
+  vel?: number;
+  daily_vel_series?: (number | null)[];
+  is_spike?: boolean;
+  is_sustained?: boolean;
   novelty_score?: number;
   velocity_ratio?: number;
   fork_proxy_score?: number;
@@ -1081,12 +1105,23 @@ export const api = {
     const qs = v ? `?vertical=${encodeURIComponent(v)}` : "";
     return apiFetch<OverviewResponse>(`/dashboard/overview${qs}`);
   },
-  getRadar: (newOnly = false, category?: string, vertical?: string, sortBy?: string, sortDir?: string, limit = 50) => {
+  getRadar: (
+    newOnly = false,
+    category?: string,
+    vertical?: string,
+    sortBy?: string,
+    sortDir?: string,
+    limit = 50,
+    stage?: string,
+    q?: string,
+  ) => {
     const qs = new URLSearchParams({ new_only: String(newOnly) });
+    if (stage) qs.set("stage", stage);
     if (category && category.toLowerCase() !== "all") qs.set("category", category);
     if (vertical && vertical !== "all") qs.set("vertical", vertical);
     if (sortBy) qs.set("sort_by", sortBy);
     if (sortDir) qs.set("sort_dir", sortDir);
+    if (q && q.trim()) qs.set("q", q.trim());
     qs.set("limit", String(limit));
     return apiFetch<RadarRepo[]>(`/dashboard/radar?${qs}`);
   },

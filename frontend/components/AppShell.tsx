@@ -28,6 +28,7 @@ const PUBLIC_PREFIXES = [
   "/compare",
   "/weekly",
   "/topics",
+  "/watchlist",
   "/search",
   "/docs",
   "/changelog",
@@ -64,9 +65,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { isLoaded, userId } = useAuth();
   const publicPath = isPublicPath(pathname);
   const noShellPath = isNoShellPath(pathname);
+  const isRadar = pathname === "/radar" || pathname.startsWith("/radar/");
 
   const [isMobile, setIsMobile] = useState(false);
   const [alertsPanelOpen, setAlertsPanelOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const { unreadCount } = useUnreadAlerts();
 
@@ -91,7 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [isLoaded, userId, publicPath, router]);
 
-  if (!isLoaded) {
+  if (!isLoaded && !(mounted && publicPath)) {
     return (
       <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--bg-primary)", color: "var(--text-secondary)" }}>
         Loading...
@@ -114,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main
         className="main-content"
         style={{
-          marginLeft: "var(--sidebar-width, 220px)",
+          marginLeft: isRadar && !isMobile ? "56px" : "var(--sidebar-width, 220px)",
           maxWidth: "100%",
           marginTop: "0px",
           overflowX: "hidden",
@@ -123,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
-      <StatusBar />
+      {!isRadar && <StatusBar />}
       <AlertSidePanel isOpen={alertsPanelOpen} onClose={() => setAlertsPanelOpen(false)} />
     </>
   );

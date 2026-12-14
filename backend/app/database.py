@@ -243,6 +243,10 @@ def ensure_db_schema_upgraded(db_engine):
             db_logger.info("Auto-migrating: Adding column 'is_archived' to 'repositories'")
             conn.execute(text(f"ALTER TABLE repositories ADD COLUMN is_archived BOOLEAN NOT NULL DEFAULT {default_bool}"))
 
+        if "github_created_at" not in repo_cols:
+            db_logger.info("Auto-migrating: Adding column 'github_created_at' to 'repositories'")
+            conn.execute(text("ALTER TABLE repositories ADD COLUMN github_created_at TIMESTAMP"))
+
         # 3. Ensure dynamic_organizations table
         if not inspector.has_table("dynamic_organizations"):
             from app.models.dynamic_organization import DynamicOrganization

@@ -156,11 +156,11 @@ export function Sidebar() {
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  // Auto-collapse sidebar on tablet
+  // Auto-collapse sidebar on tablet or /radar (56px icon rail)
   useEffect(() => {
-    if (isTablet) setCollapsed(true);
+    if (isTablet || pathname.startsWith("/radar")) setCollapsed(true);
     else if (!isMobile) setCollapsed(false);
-  }, [isTablet, isMobile]);
+  }, [isTablet, isMobile, pathname]);
 
   // Sync --sidebar-width CSS var
   useEffect(() => {

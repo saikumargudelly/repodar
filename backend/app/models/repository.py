@@ -29,6 +29,7 @@ class Repository(Base):
     github_url: Mapped[str] = mapped_column(String(512), nullable=False)
     primary_language: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    github_created_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None)
     age_days: Mapped[int] = mapped_column(Integer, default=0)
 
     # Incremental-fetch cursor — updated after each successful ingestion.

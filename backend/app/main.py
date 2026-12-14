@@ -568,8 +568,10 @@ else:
     allowed_origins = [
         # Local development
         "http://localhost:3000",
+        "http://localhost:3099",
         "http://localhost:5173",
         "http://127.0.0.1:3000",
+        "http://127.0.0.1:3099",
         "http://127.0.0.1:5173",
         # Vercel production + preview deployments
         "https://repodar.vercel.app",
