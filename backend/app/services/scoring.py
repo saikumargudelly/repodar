@@ -303,6 +303,9 @@ def compute_category_growth(days: int = 7) -> list[dict]:
       Release boost 10% | Issue activity 10%
     All signals are min-max normalised across categories before weighting.
     """
+    from sqlalchemy import and_, case
+    from sqlalchemy.orm import aliased
+
     db = SessionLocal()
     try:
         latest_dm_dt = db.query(func.max(DailyMetric.captured_at)).scalar()
@@ -310,23 +313,87 @@ def compute_category_growth(days: int = 7) -> list[dict]:
         fetch_days = max(days + 7, 35)
         cutoff = datetime.combine(today_ref - timedelta(days=fetch_days), datetime.min.time())
 
-        rows = (
+        period_cutoff_dt = datetime.combine(today_ref - timedelta(days=days), datetime.max.time())
+        last_7_dt = datetime.combine(today_ref - timedelta(days=7), datetime.min.time())
+        prior_7_start_dt = datetime.combine(today_ref - timedelta(days=14), datetime.min.time())
+        prior_all_start_dt = datetime.combine(today_ref - timedelta(days=35), datetime.min.time())
+
+        # SQL aggregate subquery: collapses 35+ days of DailyMetric rows into 1 row per repo_id
+        agg_subq = (
             db.query(
+                DailyMetric.repo_id.label("repo_id"),
+                func.min(DailyMetric.captured_at).label("min_cap"),
+                func.max(DailyMetric.captured_at).label("max_cap"),
+                func.coalesce(
+                    func.sum(case((DailyMetric.captured_at > period_cutoff_dt, DailyMetric.daily_star_delta), else_=0)),
+                    0,
+                ).label("period_star_delta"),
+                func.coalesce(
+                    func.sum(case((DailyMetric.captured_at > period_cutoff_dt, DailyMetric.daily_pr_delta), else_=0)),
+                    0,
+                ).label("period_pr_delta"),
+                func.coalesce(
+                    func.sum(case((DailyMetric.captured_at >= last_7_dt, DailyMetric.daily_star_delta), else_=0)),
+                    0,
+                ).label("last7_star_delta"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (and_(DailyMetric.captured_at >= prior_7_start_dt, DailyMetric.captured_at < last_7_dt), DailyMetric.daily_star_delta),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("prior7_star_delta"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (and_(DailyMetric.captured_at >= prior_all_start_dt, DailyMetric.captured_at < last_7_dt), DailyMetric.daily_star_delta),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("prior_all_star_delta"),
+            )
+            .filter(DailyMetric.captured_at >= cutoff)
+            .group_by(DailyMetric.repo_id)
+            .subquery()
+        )
+
+        latest_dm = aliased(DailyMetric)
+        earliest_dm = aliased(DailyMetric)
+
+        repo_rows = (
+            db.query(
+                Repository.id.label("repo_id"),
                 Repository.category,
                 Repository.categories,
-                Repository.id.label("repo_id"),
-                DailyMetric.captured_at,
-                DailyMetric.stars,
-                DailyMetric.daily_star_delta,
-                DailyMetric.contributors,
-                DailyMetric.open_issues,
-                DailyMetric.releases,
-                DailyMetric.merged_prs,
-                DailyMetric.open_prs,
-                DailyMetric.daily_pr_delta,
+                agg_subq.c.period_star_delta,
+                agg_subq.c.period_pr_delta,
+                agg_subq.c.last7_star_delta,
+                agg_subq.c.prior7_star_delta,
+                agg_subq.c.prior_all_star_delta,
+                latest_dm.stars.label("latest_stars"),
+                latest_dm.contributors.label("latest_contributors"),
+                latest_dm.merged_prs.label("latest_merged_prs"),
+                latest_dm.open_prs.label("latest_open_prs"),
+                latest_dm.open_issues.label("latest_open_issues"),
+                latest_dm.releases.label("latest_releases"),
+                earliest_dm.stars.label("earliest_stars"),
+                earliest_dm.contributors.label("earliest_contributors"),
+                earliest_dm.merged_prs.label("earliest_merged_prs"),
+                earliest_dm.open_issues.label("earliest_open_issues"),
+                earliest_dm.releases.label("earliest_releases"),
             )
-            .join(DailyMetric, Repository.id == DailyMetric.repo_id)
-            .filter(DailyMetric.captured_at >= cutoff)
+            .join(agg_subq, Repository.id == agg_subq.c.repo_id)
+            .join(
+                latest_dm,
+                and_(latest_dm.repo_id == agg_subq.c.repo_id, latest_dm.captured_at == agg_subq.c.max_cap),
+            )
+            .join(
+                earliest_dm,
+                and_(earliest_dm.repo_id == agg_subq.c.repo_id, earliest_dm.captured_at == agg_subq.c.min_cap),
+            )
             .all()
         )
     except Exception as e:
@@ -335,133 +402,47 @@ def compute_category_growth(days: int = 7) -> list[dict]:
     finally:
         db.close()
 
-    if not rows:
+    if not repo_rows:
         return []
 
-    # Group metrics by category, and inside by repo_id
-    category_data = defaultdict(lambda: defaultdict(list))
-    for r in rows:
-        metric = {
-            "day": r.captured_at.date(),
-            "stars": r.stars or 0,
-            "daily_star_delta": r.daily_star_delta or 0,
-            "contributors": r.contributors or 0,
-            "open_issues": r.open_issues or 0,
-            "releases": r.releases or 0,
-            "merged_prs": r.merged_prs or 0,
-            "open_prs": r.open_prs or 0,
-            "daily_pr_delta": r.daily_pr_delta or 0,
-        }
+    seen_repos: set[str] = set()
+    category_buckets: dict[str, list] = defaultdict(list)
+    for r in repo_rows:
+        if r.repo_id in seen_repos:
+            continue
+        seen_repos.add(r.repo_id)
         cats = r.categories if r.categories else [r.category]
         for c in cats:
-            category_data[c][r.repo_id].append(metric)
+            category_buckets[c].append(r)
 
     raw_results = []
-    
-    period_cutoff_date = today_ref - timedelta(days=days)
-    last_7_date = today_ref - timedelta(days=7)
-    prior_7_start_date = today_ref - timedelta(days=14)
-    prior_all_start_date = today_ref - timedelta(days=35)
+    for category, repos_list in category_buckets.items():
+        repo_count = len(repos_list)
+        total_stars = sum(r.latest_stars or 0 for r in repos_list)
+        total_contributors = sum(r.latest_contributors or 0 for r in repos_list)
+        total_merged_prs = sum(r.latest_merged_prs or 0 for r in repos_list)
 
-    for category, repos_dict in category_data.items():
-        latest_metrics = {}
-        earliest_metrics = {}
-        
-        period_metrics = defaultdict(list)
-        last7_metrics = defaultdict(list)
-        prior7_metrics = defaultdict(list)
-        prior_all_metrics = defaultdict(list)
-
-        for repo_id, m_list in repos_dict.items():
-            m_list.sort(key=lambda x: x["day"])
-            latest_metrics[repo_id] = m_list[-1]
-            earliest_metrics[repo_id] = m_list[0]
-
-            for m in m_list:
-                day = m["day"]
-                if day > period_cutoff_date:
-                    period_metrics[repo_id].append(m)
-                if day >= last_7_date:
-                    last7_metrics[repo_id].append(m)
-                if prior_7_start_date <= day < last_7_date:
-                    prior7_metrics[repo_id].append(m)
-                if prior_all_start_date <= day < last_7_date:
-                    prior_all_metrics[repo_id].append(m)
-
-        total_stars = sum(m["stars"] for m in latest_metrics.values())
-        total_contributors = sum(m["contributors"] for m in latest_metrics.values())
-        total_merged_prs = sum(m["merged_prs"] for m in latest_metrics.values())
-        repo_count = len(latest_metrics)
-
-        # Period star gain
-        period_star_gain = 0
-        for repo_id, p_list in period_metrics.items():
-            delta_sum = sum(m["daily_star_delta"] for m in p_list)
-            if delta_sum != 0:
-                period_star_gain += delta_sum
-            else:
-                p_list.sort(key=lambda x: x["day"])
-                period_star_gain += (p_list[-1]["stars"] - p_list[0]["stars"])
-
+        period_star_gain = sum(int(r.period_star_delta or 0) for r in repos_list)
         if period_star_gain == 0:
-            period_star_gain = sum(latest_metrics[rid]["stars"] - earliest_metrics[rid]["stars"] for rid in latest_metrics)
+            period_star_gain = sum((r.latest_stars or 0) - (r.earliest_stars or 0) for r in repos_list)
 
-        # Star velocity (40 %)
-        star_velocity = 0.0
-        for repo_id, l7_list in last7_metrics.items():
-            delta_sum = sum(m["daily_star_delta"] for m in l7_list)
-            if delta_sum != 0:
-                star_velocity += delta_sum
-            else:
-                l7_list.sort(key=lambda x: x["day"])
-                star_velocity += (l7_list[-1]["stars"] - l7_list[0]["stars"])
-
-        # Acceleration (20 %)
-        prior_velocity = 0.0
-        for repo_id, pr7_list in prior7_metrics.items():
-            delta_sum = sum(m["daily_star_delta"] for m in pr7_list)
-            if delta_sum != 0:
-                prior_velocity += delta_sum
-            elif len(pr7_list) >= 2:
-                pr7_list.sort(key=lambda x: x["day"])
-                prior_velocity += (pr7_list[-1]["stars"] - pr7_list[0]["stars"])
+        star_velocity = float(sum(int(r.last7_star_delta or 0) for r in repos_list))
+        prior_velocity = float(sum(int(r.prior7_star_delta or 0) for r in repos_list))
         acceleration = star_velocity - prior_velocity
 
-        # Contributor growth (20 %)
-        contributor_growth = sum(latest_metrics[rid]["contributors"] - earliest_metrics[rid]["contributors"] for rid in latest_metrics)
-
-        # Release boost (10 %)
-        release_boost_count = 0
-        for rid in latest_metrics:
-            if latest_metrics[rid]["releases"] > earliest_metrics[rid]["releases"]:
-                release_boost_count += 1
+        contributor_growth = sum((r.latest_contributors or 0) - (r.earliest_contributors or 0) for r in repos_list)
+        release_boost_count = sum(1 for r in repos_list if (r.latest_releases or 0) > (r.earliest_releases or 0))
         release_boost = release_boost_count / max(repo_count, 1)
+        issue_activity = sum(abs((r.latest_open_issues or 0) - (r.earliest_open_issues or 0)) for r in repos_list)
 
-        # Issue activity (10 %)
-        issue_activity = sum(abs(latest_metrics[rid]["open_issues"] - earliest_metrics[rid]["open_issues"]) for rid in latest_metrics)
-
-        # MoM
-        prior_gain = 0.0
-        for repo_id, pa_list in prior_all_metrics.items():
-            delta_sum = sum(m["daily_star_delta"] for m in pa_list)
-            if delta_sum != 0:
-                prior_gain += delta_sum
-            elif len(pa_list) >= 2:
-                pa_list.sort(key=lambda x: x["day"])
-                prior_gain += (pa_list[-1]["stars"] - pa_list[0]["stars"])
+        prior_gain = float(sum(int(r.prior_all_star_delta or 0) for r in repos_list))
         mom_growth = ((star_velocity - prior_gain) / max(abs(prior_gain), 1)) * 100
 
-        # Period PR gain
-        period_pr_gain = 0
-        for repo_id, p_list in period_metrics.items():
-            delta_sum = sum(m["daily_pr_delta"] for m in p_list)
-            if delta_sum > 0:
-                period_pr_gain += delta_sum
-            elif len(p_list) >= 2:
-                p_list.sort(key=lambda x: x["day"])
-                period_pr_gain += (p_list[-1]["merged_prs"] - p_list[0]["merged_prs"])
+        period_pr_gain = sum(int(r.period_pr_delta or 0) for r in repos_list)
+        if period_pr_gain == 0:
+            period_pr_gain = sum(max(0, (r.latest_merged_prs or 0) - (r.earliest_merged_prs or 0)) for r in repos_list)
 
-        avg_open_prs = sum(m["open_prs"] for m in latest_metrics.values()) / max(repo_count, 1)
+        avg_open_prs = sum(r.latest_open_prs or 0 for r in repos_list) / max(repo_count, 1)
 
         raw_results.append({
             "category":           category,
@@ -822,34 +803,35 @@ def run_daily_scoring() -> dict:
     alert_count = 0
 
     try:
-        # Phase 2 optimization: column-projection query — avoids loading JSONB columns
-        # (commit_activity_json, ecosystem_data_json, tech_stack_json, repo_summary, description)
-        # that the scoring loop never reads. Only 5 scalar columns are needed.
-        # Before: db.query(Repository).all() — full ORM objects with all TEXT/JSONB columns
-        # After:  named-tuple rows with only id, owner, name, age_days, github_url
-        repos = db.query(
-            Repository.id,
-            Repository.owner,
-            Repository.name,
-            Repository.age_days,
-            Repository.github_url,
-        ).filter(Repository.is_active == True).all()  # noqa: E712
+        repos = (
+            db.query(
+                Repository.id,
+                Repository.owner,
+                Repository.name,
+                Repository.age_days,
+                Repository.github_url,
+            )
+            .filter(Repository.is_active == True)  # noqa: E712
+            .order_by(Repository.id.asc())
+            .all()
+        )
         logger.info(f"Starting scoring for {len(repos)} repos")
 
         from collections import defaultdict
         from sqlalchemy import and_, func as _func
+        from app.models.alert_rule import AlertRule
 
-        # 1. Pre-load all ComputedMetrics for today to prevent N+1 checks
-        existing_today_map = {
-            cm.repo_id: cm
-            for cm in db.query(ComputedMetric).filter(ComputedMetric.date == today).all()
-        }
+        active_rules = db.query(AlertRule).filter(AlertRule.is_active == True).all()  # noqa: E712
+        global_rules = []
+        rules_by_repo = defaultdict(list)
+        for rule in active_rules:
+            if rule.repo_id is None:
+                global_rules.append(rule)
+            else:
+                rules_by_repo[rule.repo_id].append(rule)
 
-        # 2. Phase 2 optimization: scalar column projection + yield_per(500) streaming
-        # Before: db.query(DailyMetric).filter(...).all()
-        #   → instantiates ~147k full ORM objects (~1.2 KB overhead each = ~175 MB)
-        # After: named-tuple rows streamed in batches of 500, never held all in RAM at once
         cutoff = datetime.now(timezone.utc) - timedelta(days=60)
+        cutoff_naive = cutoff.replace(tzinfo=None)
         _dm_cols = (
             DailyMetric.repo_id,
             DailyMetric.captured_at,
@@ -866,159 +848,160 @@ def run_daily_scoring() -> dict:
             DailyMetric.commit_count,
             DailyMetric.daily_commit_delta,
         )
-        metrics_by_repo: defaultdict = defaultdict(list)
-        # Lightweight dict: only the 2 fields the alert engine reads at lines 947-951
-        latest_dm_by_repo: dict = {}
 
-        for row in (
-            db.query(*_dm_cols)
-            .filter(DailyMetric.captured_at >= cutoff.replace(tzinfo=None))
-            .order_by(DailyMetric.captured_at.asc())
-            .yield_per(500)  # stream in batches of 500 — never holds full set in RAM
-        ):
-            metrics_by_repo[row.repo_id].append({
-                "day":               row.captured_at.date(),
-                "stars":             row.stars,
-                "forks":             row.forks,
-                "contributors":      row.contributors,
-                "open_issues":       row.open_issues,
-                "open_prs":          row.open_prs or 0,
-                "merged_prs":        row.merged_prs,
-                "releases":          row.releases,
-                "daily_star_delta":  row.daily_star_delta or 0,
-                "daily_fork_delta":  row.daily_fork_delta or 0,
-                "daily_pr_delta":    row.daily_pr_delta or 0,
-                "commit_count":      row.commit_count or 0,
-                "daily_commit_delta": row.daily_commit_delta or 0,
-            })
-            # Track the most-recent row per repo; only stars + delta needed by alert engine
-            latest_dm_by_repo[row.repo_id] = {
-                "stars":            row.stars,
-                "daily_star_delta": row.daily_star_delta or 0,
-            }
-
-        # Pre-load all active AlertRules
-        from app.models.alert_rule import AlertRule
-        active_rules = db.query(AlertRule).filter(AlertRule.is_active == True).all()
-        global_rules = []
-        rules_by_repo = defaultdict(list)
-        for rule in active_rules:
-            if rule.repo_id is None:
-                global_rules.append(rule)
-            else:
-                rules_by_repo[rule.repo_id].append(rule)
-
-        # 3. Pre-load the latest ComputedMetric before today for all repos in 1 query
-        max_prev_cm_subq = (
-            db.query(
-                ComputedMetric.repo_id.label("repo_id"),
-                _func.max(ComputedMetric.date).label("max_date")
-            )
-            .filter(ComputedMetric.date < today)
-            .group_by(ComputedMetric.repo_id)
-            .subquery()
-        )
-        prev_cms = (
-            db.query(ComputedMetric)
-            .join(
-                max_prev_cm_subq,
-                and_(
-                    ComputedMetric.repo_id == max_prev_cm_subq.c.repo_id,
-                    ComputedMetric.date == max_prev_cm_subq.c.max_date
-                )
-            )
-            .all()
-        )
-        prev_cm_map = {row.repo_id: row for row in prev_cms}
-
+        SCORING_BATCH_SIZE = 200
         rule_jobs: list = []
 
-        for repo in repos:
-            try:
-                # Check from map
-                existing = existing_today_map.get(repo.id)
+        for batch_start in range(0, len(repos), SCORING_BATCH_SIZE):
+            batch = repos[batch_start:batch_start + SCORING_BATCH_SIZE]
+            batch_ids = [r.id for r in batch]
 
-                # Get from pre-loaded dictionary
-                df = metrics_by_repo.get(repo.id, [])
-                if not df:
-                    continue
+            existing_today_map = {
+                cm.repo_id: cm
+                for cm in db.query(ComputedMetric)
+                .filter(ComputedMetric.repo_id.in_(batch_ids), ComputedMetric.date == today)
+                .all()
+            }
 
-                trend_metrics   = _ensure_python_types(compute_trend_score(df, max(repo.age_days, 1)))
-                sustain_metrics = _ensure_python_types(compute_sustainability_score(df, max(repo.age_days, 1)))
-
-                if existing:
-                    for k, v in {**trend_metrics, **sustain_metrics}.items():
-                        setattr(existing, k, v)
-                    existing.computed_at = datetime.now(timezone.utc).replace(tzinfo=None)
-                    cm_val = existing
-                else:
-                    cm_val = ComputedMetric(
-                        repo_id=repo.id,
-                        date=today,
-                        **trend_metrics,
-                        **sustain_metrics,
-                    )
-                    db.add(cm_val)
-
-                # Alert detection: get from map
-                previous_metric = prev_cm_map.get(repo.id)
-                yesterday_score = previous_metric.trend_score if previous_metric and previous_metric.trend_score else 0.0
-                alert_count += detect_and_write_alerts(
-                    db, repo, df,
-                    today_trend_score=trend_metrics["trend_score"],
-                    yesterday_trend_score=yesterday_score,
+            max_prev_cm_subq = (
+                db.query(
+                    ComputedMetric.repo_id.label("repo_id"),
+                    _func.max(ComputedMetric.date).label("max_date"),
                 )
+                .filter(ComputedMetric.repo_id.in_(batch_ids), ComputedMetric.date < today)
+                .group_by(ComputedMetric.repo_id)
+                .subquery()
+            )
+            prev_cms = (
+                db.query(ComputedMetric)
+                .join(
+                    max_prev_cm_subq,
+                    and_(
+                        ComputedMetric.repo_id == max_prev_cm_subq.c.repo_id,
+                        ComputedMetric.date == max_prev_cm_subq.c.max_date,
+                    ),
+                )
+                .all()
+            )
+            prev_cm_map = {row.repo_id: row for row in prev_cms}
 
-                # Evaluate user alert rules once per repo per day (first score of the day);
-                # later 2-hourly runs update the same row and must not re-send webhooks.
-                repo_rules = global_rules + rules_by_repo.get(repo.id, [])
-                if repo_rules and existing is None:
-                    from types import SimpleNamespace
+            metrics_by_repo: defaultdict = defaultdict(list)
+            latest_dm_by_repo: dict = {}
 
-                    # Detached namespaces: the delivery below runs after db.commit()/close
-                    repo_ns = SimpleNamespace(
-                        id=repo.id,
-                        owner=repo.owner,
-                        name=repo.name,
-                        github_url=repo.github_url
-                    )
-                    cm_ns = SimpleNamespace(
-                        trend_score=cm_val.trend_score,
-                        sustainability_score=cm_val.sustainability_score,
-                        star_velocity_7d=cm_val.star_velocity_7d,
-                        acceleration=cm_val.acceleration
-                    )
-                    dm_dict = latest_dm_by_repo.get(repo.id, {})
-                    dm_ns = SimpleNamespace(
-                        stars=dm_dict.get("stars", 0),
-                        daily_star_delta=dm_dict.get("daily_star_delta", 0)
-                    ) if dm_dict else None
-                    rules_ns = [
-                        SimpleNamespace(
-                            id=rule.id,
-                            condition=rule.condition,
-                            webhook_url=rule.webhook_url
+            for row in (
+                db.query(*_dm_cols)
+                .filter(
+                    DailyMetric.repo_id.in_(batch_ids),
+                    DailyMetric.captured_at >= cutoff_naive,
+                )
+                .order_by(DailyMetric.repo_id.asc(), DailyMetric.captured_at.asc())
+                .yield_per(500)
+            ):
+                metrics_by_repo[row.repo_id].append({
+                    "day":                row.captured_at.date(),
+                    "stars":              row.stars,
+                    "forks":              row.forks,
+                    "contributors":       row.contributors,
+                    "open_issues":        row.open_issues,
+                    "open_prs":           row.open_prs or 0,
+                    "merged_prs":         row.merged_prs,
+                    "releases":           row.releases,
+                    "daily_star_delta":   row.daily_star_delta or 0,
+                    "daily_fork_delta":   row.daily_fork_delta or 0,
+                    "daily_pr_delta":     row.daily_pr_delta or 0,
+                    "commit_count":       row.commit_count or 0,
+                    "daily_commit_delta": row.daily_commit_delta or 0,
+                })
+                latest_dm_by_repo[row.repo_id] = {
+                    "stars":            row.stars,
+                    "daily_star_delta": row.daily_star_delta or 0,
+                }
+
+            for repo in batch:
+                try:
+                    existing = existing_today_map.get(repo.id)
+                    df = metrics_by_repo.get(repo.id, [])
+                    if not df:
+                        continue
+
+                    trend_metrics = _ensure_python_types(compute_trend_score(df, max(repo.age_days, 1)))
+                    sustain_metrics = _ensure_python_types(compute_sustainability_score(df, max(repo.age_days, 1)))
+
+                    if existing:
+                        for k, v in {**trend_metrics, **sustain_metrics}.items():
+                            setattr(existing, k, v)
+                        existing.computed_at = datetime.now(timezone.utc).replace(tzinfo=None)
+                        cm_val = existing
+                    else:
+                        cm_val = ComputedMetric(
+                            repo_id=repo.id,
+                            date=today,
+                            **trend_metrics,
+                            **sustain_metrics,
                         )
-                        for rule in repo_rules
-                    ]
-                    forecast_values = None
-                    if any((rule.condition or "").startswith("breakout_probability") for rule in repo_rules):
-                        from app.services.forecasting import compute_forecast
-                        fc = compute_forecast(
-                            repo.id,
-                            [r["stars"] or 0 for r in df],
-                            [r["daily_star_delta"] for r in df],
+                        db.add(cm_val)
+
+                    previous_metric = prev_cm_map.get(repo.id)
+                    yesterday_score = previous_metric.trend_score if previous_metric and previous_metric.trend_score else 0.0
+                    alert_count += detect_and_write_alerts(
+                        db, repo, df,
+                        today_trend_score=trend_metrics["trend_score"],
+                        yesterday_trend_score=yesterday_score,
+                    )
+
+                    repo_rules = global_rules + rules_by_repo.get(repo.id, [])
+                    if repo_rules and existing is None:
+                        from types import SimpleNamespace
+
+                        repo_ns = SimpleNamespace(
+                            id=repo.id,
+                            owner=repo.owner,
+                            name=repo.name,
+                            github_url=repo.github_url,
                         )
-                        forecast_values = {"breakout_probability": fc.breakout_probability}
-                    rule_jobs.append((repo_ns, cm_ns, dm_ns, rules_ns, forecast_values))
+                        cm_ns = SimpleNamespace(
+                            trend_score=cm_val.trend_score,
+                            sustainability_score=cm_val.sustainability_score,
+                            star_velocity_7d=cm_val.star_velocity_7d,
+                            acceleration=cm_val.acceleration,
+                        )
+                        dm_dict = latest_dm_by_repo.get(repo.id, {})
+                        dm_ns = SimpleNamespace(
+                            stars=dm_dict.get("stars", 0),
+                            daily_star_delta=dm_dict.get("daily_star_delta", 0),
+                        ) if dm_dict else None
+                        rules_ns = [
+                            SimpleNamespace(
+                                id=rule.id,
+                                condition=rule.condition,
+                                webhook_url=rule.webhook_url,
+                            )
+                            for rule in repo_rules
+                        ]
+                        forecast_values = None
+                        if any((rule.condition or "").startswith("breakout_probability") for rule in repo_rules):
+                            from app.services.forecasting import compute_forecast
+                            fc = compute_forecast(
+                                repo.id,
+                                [r["stars"] or 0 for r in df],
+                                [r["daily_star_delta"] for r in df],
+                            )
+                            forecast_values = {"breakout_probability": fc.breakout_probability}
+                        rule_jobs.append((repo_ns, cm_ns, dm_ns, rules_ns, forecast_values))
 
-                scored += 1
-                if scored % INGEST_BATCH_SIZE == 0:
-                    db.commit()
+                    scored += 1
 
-            except Exception as e:
-                logger.error(f"Scoring failed for {repo.owner}/{repo.name}: {e}")
-                failed += 1
+                except Exception as e:
+                    logger.error(f"Scoring failed for {repo.owner}/{repo.name}: {e}")
+                    failed += 1
+
+            db.commit()
+            db.expunge_all()
+            del metrics_by_repo
+            del latest_dm_by_repo
+            del existing_today_map
+            del prev_cm_map
+            del prev_cms
 
         try:
             alert_count += _create_new_breakout_alerts(db, today)
@@ -1033,10 +1016,8 @@ def run_daily_scoring() -> dict:
             cats_written = 0
 
         db.commit()
+        db.expunge_all()
 
-        # Deliver user alert rules. This runs in a worker thread with no event loop, hence
-        # asyncio.run. Sequential across repos keeps outbound concurrency bounded
-        # (each webhook has an 8 s timeout).
         if rule_jobs:
             try:
                 asyncio.run(_evaluate_rule_jobs(rule_jobs))
@@ -1052,14 +1033,7 @@ def run_daily_scoring() -> dict:
         }
         logger.info(f"Scoring complete: {summary}")
 
-        # Phase 2: explicit release of large intermediate dicts before returning.
-        # CPython reference counting makes this deterministic — memory is reclaimed
-        # immediately, before the calling coroutine awaits the next pipeline phase.
         import gc
-        del metrics_by_repo
-        del latest_dm_by_repo
-        del existing_today_map
-        del prev_cm_map
         gc.collect()
 
         return summary

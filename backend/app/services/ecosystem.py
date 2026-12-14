@@ -891,11 +891,29 @@ class RelationshipGraphEngine:
         pivot_features = cls._build_feature_set(pivot)
         primary_category = pivot.category or (pivot_categories[0] if pivot_categories else "OSS Tools")
 
-        # Fetch all active repos from the DB for similarity analysis
-        candidates = db.query(Repository).filter(
-            Repository.is_active == True,
-            Repository.id != pivot.id
-        ).all()
+        # Project only the scalar/metadata columns needed for similarity & confidence scoring
+        candidates = (
+            db.query(
+                Repository.id,
+                Repository.owner,
+                Repository.name,
+                Repository.category,
+                Repository.categories,
+                Repository.topics,
+                Repository.primary_language,
+                Repository.stars_snapshot,
+                Repository.age_days,
+                Repository.has_ci_cd,
+                Repository.has_tests,
+                Repository.license_category,
+                Repository.description,
+            )
+            .filter(
+                Repository.is_active == True,  # noqa: E712
+                Repository.id != pivot.id,
+            )
+            .yield_per(500)
+        )
 
         relationships = []
 
@@ -950,11 +968,23 @@ class RelationshipGraphEngine:
         adj_categories = list(set(adj_categories))
 
         if adj_categories:
-            # Query top repos in adjacent categories
-            companions = db.query(Repository).filter(
-                Repository.is_active == True,
-                Repository.category.in_(adj_categories)
-            ).order_by(Repository.stars_snapshot.desc()).limit(10).all()
+            # Query top repos in adjacent categories (scalar projection)
+            companions = (
+                db.query(
+                    Repository.owner,
+                    Repository.name,
+                    Repository.stars_snapshot,
+                    Repository.primary_language,
+                    Repository.description,
+                )
+                .filter(
+                    Repository.is_active == True,  # noqa: E712
+                    Repository.category.in_(adj_categories),
+                )
+                .order_by(Repository.stars_snapshot.desc())
+                .limit(10)
+                .all()
+            )
 
             for comp in companions:
                 # Add relationship
@@ -984,44 +1014,70 @@ class EcosystemStrengthScorer:
 
     @staticmethod
     def calculate_category_strength(category: str, db: Session) -> Dict[str, Any]:
-        """Calculate ecosystem strength score (0-100) for a given category."""
-        repos = db.query(Repository).filter(
-            Repository.is_active == True,
-            Repository.category == category
-        ).all()
+        """Calculate ecosystem strength score (0-100) for a given category using SQL aggregates + scalar projection."""
+        from sqlalchemy import func, case
 
-        if not repos:
+        stars_expr = func.coalesce(Repository.stars_snapshot, 0)
+        age_expr = case((Repository.age_days > 1, Repository.age_days), else_=1)
+
+        agg = (
+            db.query(
+                func.count(Repository.id).label("active_projects"),
+                func.coalesce(func.sum(stars_expr), 0).label("total_stars"),
+                func.coalesce(func.avg((stars_expr * 1.0) / age_expr), 0.0).label("avg_vel"),
+            )
+            .filter(
+                Repository.is_active == True,  # noqa: E712
+                Repository.category == category,
+            )
+            .first()
+        )
+
+        active_projects = int(agg.active_projects or 0) if agg else 0
+        if active_projects == 0:
             return {"score": 50, "status": "Inactive", "details": "No active repositories detected in this category."}
 
-        # 1. Project Count Score (max 20 points, 1 point per active project up to 20)
-        proj_score = min(20, len(repos) * 1.5)
+        total_stars = int(agg.total_stars or 0)
+        avg_vel = float(agg.avg_vel or 0.0)
 
-        # 2. Total Activity (max 30 points, based on total accumulated stars and daily deltas)
-        total_stars = sum(r.stars_snapshot or 0 for r in repos)
-        star_score = min(30, (total_stars / 10000) * 5) # 10k stars = 5 pts
+        # 1. Project Count Score (max 20 points, 1.5 points per active project up to 20)
+        proj_score = min(20, active_projects * 1.5)
+
+        # 2. Total Activity (max 30 points, based on total accumulated stars)
+        star_score = min(30, (total_stars / 10000) * 5)  # 10k stars = 5 pts
 
         # 3. Growth velocity (max 20 points, average of star velocity)
-        avg_vel = 0.0
-        for r in repos:
-            age = max(r.age_days or 1, 1)
-            avg_vel += (r.stars_snapshot or 0) / age
-        avg_vel /= len(repos)
         vel_score = min(20, avg_vel * 2)
 
-        # 4. Quality score (max 30 points, average of confidence scores)
+        # 4. Quality score (max 30 points) — stream only the 5 scalar columns needed
         avg_conf = 0.0
-        for r in repos:
+        scalar_rows = (
+            db.query(
+                Repository.stars_snapshot,
+                Repository.age_days,
+                Repository.has_ci_cd,
+                Repository.has_tests,
+                Repository.license_category,
+            )
+            .filter(
+                Repository.is_active == True,  # noqa: E712
+                Repository.category == category,
+            )
+            .yield_per(500)
+        )
+        for stars_snap, age_days, has_ci_cd, has_tests, license_category in scalar_rows:
+            stars_val = stars_snap or 0
             conf_data = ResearchScorer.calculate_confidence_score({
-                "stars": r.stars_snapshot or 0,
-                "velocity_proxy": r.stars_snapshot / max(r.age_days or 1, 1),
+                "stars": stars_val,
+                "velocity_proxy": stars_val / max(age_days or 1, 1),
                 "days_since_push": 0,
-                "has_ci_cd": r.has_ci_cd,
-                "has_tests": r.has_tests,
-                "license_category": r.license_category,
+                "has_ci_cd": has_ci_cd,
+                "has_tests": has_tests,
+                "license_category": license_category,
                 "readme_len": 2000,
             })
             avg_conf += conf_data["score"]
-        avg_conf /= len(repos)
+        avg_conf /= active_projects
         quality_score = (avg_conf / 100.0) * 30
 
         final_score = int(round(proj_score + star_score + vel_score + quality_score))
@@ -1029,23 +1085,23 @@ class EcosystemStrengthScorer:
 
         if final_score >= 85:
             status = "Highly Mature"
-            details = f"Strong established ecosystem with high developer adoption, active maintainer velocities, and mature libraries."
+            details = "Strong established ecosystem with high developer adoption, active maintainer velocities, and mature libraries."
         elif final_score >= 60:
             status = "Growing"
-            details = f"Healthy ecosystem showing growing adoption, steady velocity, and expanding repository counts."
+            details = "Healthy ecosystem showing growing adoption, steady velocity, and expanding repository counts."
         else:
             status = "Emerging / Niche"
-            details = f"New or highly specialized ecosystem with early traction, smaller contributor pools, and moderate activity levels."
+            details = "New or highly specialized ecosystem with early traction, smaller contributor pools, and moderate activity levels."
 
         return {
             "score": final_score,
             "status": status,
             "details": details,
             "metrics": {
-                "active_projects": len(repos),
+                "active_projects": active_projects,
                 "total_stars": total_stars,
-                "average_velocity": round(avg_vel, 2)
-            }
+                "average_velocity": round(avg_vel, 2),
+            },
         }
 
 

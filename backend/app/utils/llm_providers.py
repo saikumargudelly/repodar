@@ -401,12 +401,16 @@ class GeminiProvider(BaseLLMProvider):
     ) -> LLMResponse:
         api_key = _get_gemini_key()
         model = _get_gemini_model()
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        headers = {
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json",
+        }
         body = self._prepare_request(messages, temperature, max_tokens, response_format)
         
         start_time = time.perf_counter()
         try:
-            response = await _async_client.post(url, json=body)
+            response = await _async_client.post(url, json=body, headers=headers)
             response.raise_for_status()
             resp_json = response.json()
         except Exception as e:
@@ -439,12 +443,16 @@ class GeminiProvider(BaseLLMProvider):
     ) -> LLMResponse:
         api_key = _get_gemini_key()
         model = _get_gemini_model()
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        headers = {
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json",
+        }
         body = self._prepare_request(messages, temperature, max_tokens, response_format)
         
         start_time = time.perf_counter()
         try:
-            response = _sync_client.post(url, json=body)
+            response = _sync_client.post(url, json=body, headers=headers)
             response.raise_for_status()
             resp_json = response.json()
         except Exception as e:
@@ -790,7 +798,10 @@ async def validate_llm_configuration():
             provider_cls = PROVIDERS_REGISTRY[name]
             provider = provider_cls()
             if not provider.is_configured():
-                logger.info(f"LLM Provider {provider.name} is not configured.")
+                logger.info(f"LLM Provider {provider.name} is not configured; skipping startup validation.")
+                continue
+            if name == "cerebras" and not os.getenv("CEREBRAS_API_KEY", "").strip():
+                logger.info("LLM Provider Cerebras is not configured; skipping startup validation.")
                 continue
                 
             logger.info(f"Testing connectivity for LLM Provider: {provider.name}...")

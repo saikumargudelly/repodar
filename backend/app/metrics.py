@@ -27,8 +27,9 @@ class BackendMetrics:
 
     @classmethod
     def record_latency(cls, path: str, latency_ms: float):
-        # Keep only the last 100 latencies per path to avoid memory growth
-        latencies = cls.api_latencies[path]
+        # Key by route template (or "__unmatched__") and cap at 100 samples per key
+        key = path if path else "__unmatched__"
+        latencies = cls.api_latencies[key]
         latencies.append(latency_ms)
         if len(latencies) > 100:
             latencies.pop(0)

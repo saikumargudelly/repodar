@@ -828,20 +828,30 @@ async def _search_api(
                     timeout=aiohttp.ClientTimeout(total=15),
                 ) as resp:
                     if resp.status in (403, 429):
-                        # Secondary rate limit (403) or primary rate limit (429) — respect Retry-After or use adaptive backoff
-                        retry_after = resp.headers.get("retry-after")
+                        # Secondary rate limit (403) or primary rate limit (429):
+                        # Respect Retry-After or X-RateLimit-Reset (capped at 60s), with exponential backoff + jitter
+                        max_wait = 60.0
+                        exp_backoff = min(max_wait, (2.0 ** attempt) * base_backoff + random.uniform(0, 0.5))
+                        wait_time = exp_backoff
+
+                        retry_after = resp.headers.get("retry-after") or resp.headers.get("Retry-After")
+                        reset_hdr = resp.headers.get("x-ratelimit-reset") or resp.headers.get("X-RateLimit-Reset")
                         if retry_after:
                             try:
-                                wait_time = int(retry_after)
+                                wait_time = min(max_wait, max(float(retry_after), 0.0))
                             except ValueError:
-                                wait_time = int(base_backoff ** attempt + 1)
-                        else:
-                            # Exponential backoff with jitter: (1.5^attempt + random(0, 0.5))
-                            jitter = random.uniform(0, 0.5)
-                            wait_time = int(base_backoff ** attempt + jitter)
+                                pass
+                        elif reset_hdr:
+                            try:
+                                reset_delta = float(reset_hdr) - time.time()
+                                if reset_delta > 0:
+                                    wait_time = min(max_wait, reset_delta)
+                            except ValueError:
+                                pass
+
                         logger.warning(
                             f"GitHub Search {resp.status} (rate limit) on '{query[:60]}'. "
-                            f"Retrying in {wait_time}s (attempt {attempt + 1}/{max_retries})."
+                            f"Retrying in {wait_time:.1f}s (attempt {attempt + 1}/{max_retries})."
                         )
                         await asyncio.sleep(wait_time)
                         continue

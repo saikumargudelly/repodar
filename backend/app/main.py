@@ -62,6 +62,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -70,7 +71,7 @@ import resource as _resource
 import time as _time
 
 def _rss_mib() -> float:
-    """Return current process RSS in MiB. Portable: Linux returns KB, macOS bytes."""
+    """Return lifetime peak RSS (ru_maxrss) in MiB. Portable: Linux returns KB, macOS bytes."""
     try:
         raw = _resource.getrusage(_resource.RUSAGE_SELF).ru_maxrss
         import platform
@@ -78,11 +79,28 @@ def _rss_mib() -> float:
     except Exception:
         return 0.0
 
+def _current_rss_mib() -> float:
+    """Return current process RSS in MiB via /proc/self/statm on Linux, falling back to ru_maxrss."""
+    try:
+        with open("/proc/self/statm", "r", encoding="utf-8") as f:
+            parts = f.read().split()
+            if len(parts) >= 2:
+                rss_pages = int(parts[1])
+                page_size = os.sysconf("SC_PAGE_SIZE")
+                return (rss_pages * page_size) / (1024 * 1024)
+    except Exception:
+        pass
+    return _rss_mib()
+
 def _log_rss(label: str) -> float:
-    """Log current process RSS and return the MiB value for comparison."""
-    rss = _rss_mib()
-    logger.info(f"[RSS] {label}: {rss:.1f} MiB (PID={os.getpid()})")
-    return rss
+    """Log current and peak process RSS and return current MiB for comparison."""
+    rss_current = _current_rss_mib()
+    rss_peak = _rss_mib()
+    logger.info(
+        f"[RSS] {label}: rss_current_mib={rss_current:.1f} rss_peak_mib={rss_peak:.1f} "
+        f"ru_maxrss_mib={rss_peak:.1f} (PID={os.getpid()})"
+    )
+    return rss_current
 
 
 # ─── In-process pipeline performance stats ───────────────────────────────────
@@ -422,12 +440,15 @@ async def lifespan(app: FastAPI):
     ensure_db_schema_upgraded(engine)
     logger.info("Database tables ensured.")
 
-    # Seed repos from YAML (idempotent)
-    try:
-        inserted = seed_repos()
-        logger.info(f"Seed: {inserted} new repos inserted.")
-    except Exception as e:
-        logger.error(f"Seed failed (non-fatal): {e}")
+    # Seed repos from YAML (idempotent, gated behind RUN_SEED_ON_STARTUP)
+    if os.getenv("RUN_SEED_ON_STARTUP", "false").lower() == "true":
+        try:
+            inserted = seed_repos()
+            logger.info(f"Seed: {inserted} new repos inserted.")
+        except Exception as e:
+            logger.error(f"Seed failed (non-fatal): {e}")
+    else:
+        logger.info("Startup seeding skipped (RUN_SEED_ON_STARTUP=false).")
 
     # Start in-process 2-hour scheduler (configurable via env var, defaults to false)
     if os.getenv("ENABLE_IN_APP_SCHEDULER", "false").lower() == "true":
@@ -462,14 +483,38 @@ async def lifespan(app: FastAPI):
         FastAPICache.init(RedisBackend(redis), prefix="fastapi-cache")
         logger.info("FastAPI-Cache initialized with Redis.")
     except Exception as e:
-        logger.warning(f"Failed to initialize Redis cache: {e}. Falling back to InMemoryBackend.")
+        logger.warning(f"Failed to initialize Redis cache: {e}. Falling back to BoundedInMemoryBackend.")
         try:
+            from collections import OrderedDict
             from fastapi_cache import FastAPICache
-            from fastapi_cache.backends.inmemory import InMemoryBackend
-            FastAPICache.init(InMemoryBackend(), prefix="fastapi-cache")
-            logger.info("FastAPI-Cache initialized with InMemoryBackend fallback.")
+            from fastapi_cache.backends.inmemory import InMemoryBackend, Value
+
+            class BoundedInMemoryBackend(InMemoryBackend):
+                def __init__(self, max_entries: int = 256):
+                    self._max_entries = max_entries
+                    self._store = OrderedDict()
+
+                def _get(self, key: str):
+                    v = self._store.get(key)
+                    if v:
+                        if v.ttl_ts < self._now:
+                            del self._store[key]
+                        else:
+                            self._store.move_to_end(key)
+                            return v
+                    return None
+
+                async def set(self, key: str, value: bytes, expire=None) -> None:
+                    async with self._lock:
+                        self._store[key] = Value(value, self._now + (expire or 0))
+                        self._store.move_to_end(key)
+                        while len(self._store) > self._max_entries:
+                            self._store.popitem(last=False)
+
+            FastAPICache.init(BoundedInMemoryBackend(max_entries=256), prefix="fastapi-cache")
+            logger.info("FastAPI-Cache initialized with BoundedInMemoryBackend fallback (max_entries=256).")
         except Exception as fallback_err:
-            logger.error(f"Failed to initialize InMemoryBackend: {fallback_err}")
+            logger.error(f"Failed to initialize BoundedInMemoryBackend: {fallback_err}")
 
     logger.info("Repodar ready.")
     yield

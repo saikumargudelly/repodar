@@ -9,6 +9,7 @@ import logging
 from typing import Optional, List, Dict, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi_cache.decorator import cache
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -69,6 +70,7 @@ def _ensure_ecosystem_cached(repo: Repository, db: Session) -> Dict[str, Any]:
 
 
 @router.get("/ecosystem/{repo:path}")
+@cache(expire=900)
 def get_ecosystem_map(
     repo: str = Path(..., description="Repository full name (owner/name) or ID"),
     db: Session = Depends(get_db)

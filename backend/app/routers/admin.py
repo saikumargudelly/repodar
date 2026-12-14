@@ -623,107 +623,97 @@ async def run_full_pipeline_stream(
         accept_header = request.headers.get("accept", "")
         should_stream = "text/event-stream" in accept_header
 
+    import fcntl
+    import json
+    import logging
+    import os
+    import sys
+    from pathlib import Path
+
+    _logger = logging.getLogger("app.admin")
+    lock_path = "/tmp/repodar_pipeline.lock"
+    script_path = str(Path(__file__).resolve().parents[2] / "run_pipeline.py")
+    cmd = [sys.executable, script_path]
+    if force_discovery:
+        cmd.append("--force-discovery")
+
+    def _is_pipeline_locked() -> bool:
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            return False
+        except BlockingIOError:
+            return True
+        finally:
+            os.close(fd)
+
     if not should_stream:
-        global _pipeline_running
-        if _pipeline_running or pipeline_lock.locked():
+        if _is_pipeline_locked():
             raise HTTPException(
                 status_code=409,
                 detail="Pipeline execution is already in progress."
             )
-        background_tasks.add_task(_run_pipeline_background, force_discovery)
+
+        async def _spawn_detached():
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+            )
+            await proc.wait()
+
+        background_tasks.add_task(_spawn_detached)
         return {
             "status": "triggered",
-            "detail": f"Full pipeline execution triggered in the background (force_discovery={force_discovery})."
+            "detail": f"Full pipeline subprocess triggered in the background (force_discovery={force_discovery})."
         }
 
     from fastapi.responses import StreamingResponse
-    from app.services.ingestion import run_daily_ingestion
-    from app.services.scoring import run_daily_scoring
-    from app.services.explanation import enrich_top_repos_with_explanations
-    import logging
-    import json
-    
-    _logger = logging.getLogger("app.admin")
 
     async def event_generator():
-        if pipeline_lock.locked():
+        if _is_pipeline_locked():
             yield "event: error\ndata: Pipeline execution is already in progress.\n\n"
             return
 
-        async with pipeline_lock:
-            from app.utils.pipeline_state import pipeline_tracker
-            pipeline_tracker.start("deduplication")
-            try:
-                from app.utils.executor import run_in_pipeline_thread
-                yield "event: info\ndata: starting deduplication...\n\n"
-                from app.database import SessionLocal
-                db_heal = SessionLocal()
+        from app.utils.pipeline_state import pipeline_tracker
+        pipeline_tracker.start("subprocess")
+        proc = None
+        try:
+            yield f"event: info\ndata: spawning isolated pipeline subprocess (force_discovery={force_discovery})...\n\n"
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+            )
+
+            while True:
+                if proc.stdout is None:
+                    break
                 try:
-                    dedup_task = asyncio.create_task(run_in_pipeline_thread(deduplicate_repositories_logic, db_heal))
-                    while not dedup_task.done():
-                        yield ": keepalive\n\n"
-                        await asyncio.sleep(5)
-                    res = await dedup_task
-                    yield f"event: info\ndata: deduplication complete. merged={res.get('repos_merged',0)} deleted={res.get('metrics_deleted',0)}\n\n"
-                except Exception as e:
-                    _logger.warning("Auto-deduplication failed: %s", e)
-                    yield f"event: info\ndata: deduplication failed (non-fatal): {str(e)}\n\n"
-                finally:
-                    db_heal.close()
-
-                yield f"event: info\ndata: starting ingestion (force_discovery={force_discovery})...\n\n"
-                pipeline_tracker.update_stage("ingestion")
-                
-                # Ingestion has network requests; periodically yield keep-alive ticks
-                ingest_task = asyncio.create_task(run_daily_ingestion(force_discovery=force_discovery))
-                while not ingest_task.done():
+                    raw_line = await asyncio.wait_for(proc.stdout.readline(), timeout=5.0)
+                except asyncio.TimeoutError:
                     yield ": keepalive\n\n"
-                    await asyncio.sleep(5)
-                
-                ingest_result = await ingest_task
-                yield f"event: info\ndata: ingestion complete. discovered={ingest_result.get('discovered',0)} ingested={ingest_result.get('ingested',0)} deactivated={ingest_result.get('deactivated',0)}\n\n"
+                    continue
+                if not raw_line:
+                    break
+                line = raw_line.decode("utf-8", errors="replace").rstrip()
+                if line:
+                    yield f"event: info\ndata: {line}\n\n"
 
-                yield "event: info\ndata: starting scoring...\n\n"
-                pipeline_tracker.update_stage("scoring")
-                
-                # Run scoring in a thread pool since SQLAlchemy calls are blocking/sync
-                scoring_task = asyncio.create_task(run_in_pipeline_thread(run_daily_scoring))
-                while not scoring_task.done():
-                    yield ": keepalive\n\n"
-                    await asyncio.sleep(5)
-                    
-                score_result = await scoring_task
-                yield f"event: info\ndata: scoring complete. scored={score_result.get('scored',0)} alerts={score_result.get('alerts',0)}\n\n"
-
-                yield "event: info\ndata: generating explanations...\n\n"
-                pipeline_tracker.update_stage("explanations")
-                
-                # Run explanation in a thread pool since it does OpenAI/Groq blocking calls or long CPU tasks
-                explain_task = asyncio.create_task(run_in_pipeline_thread(enrich_top_repos_with_explanations, 20))
-                while not explain_task.done():
-                    yield ": keepalive\n\n"
-                    await asyncio.sleep(5)
-                    
-                explain_count = await explain_task
-                yield f"event: info\ndata: explanations complete. generated={explain_count}\n\n"
-
-                summary = {
-                    "status": "complete",
-                    "discovered": ingest_result.get("discovered", 0),
-                    "reactivated": ingest_result.get("reactivated", 0),
-                    "ingested": ingest_result.get("ingested", 0),
-                    "scored": score_result.get("scored", 0),
-                    "failed_scoring": score_result.get("failed", 0),
-                    "alerts_generated": score_result.get("alerts", 0),
-                    "explanations": explain_count,
-                }
-                yield f"event: result\ndata: {json.dumps(summary)}\n\n"
+            rc = await proc.wait()
+            if rc == 0:
                 pipeline_tracker.end(success=True)
-
-            except Exception as e:
-                _logger.error(f"run-all-stream failed: {e}", exc_info=True)
-                yield f"event: error\ndata: {str(e)}\n\n"
+                yield f"event: result\ndata: {json.dumps({'status': 'complete', 'exit_code': rc})}\n\n"
+            else:
                 pipeline_tracker.end(success=False)
+                yield f"event: error\ndata: Pipeline subprocess exited with code {rc}\n\n"
+        except Exception as e:
+            _logger.error(f"run-all-stream failed: {e}", exc_info=True)
+            if proc and proc.returncode is None:
+                proc.terminate()
+            yield f"event: error\ndata: {str(e)}\n\n"
+            pipeline_tracker.end(success=False)
 
     return StreamingResponse(
         event_generator(),
@@ -926,13 +916,14 @@ async def get_system_metrics():
     import os
     import platform
 
-    # ── 1. Current process RSS ──────────────────────────────────────────────
+    # ── 1. Current process RSS (/proc/self/statm) & lifetime peak (ru_maxrss) ──
     try:
-        import resource as _res
-        raw = _res.getrusage(_res.RUSAGE_SELF).ru_maxrss
-        rss_mib = raw / 1024 if platform.system() == "Linux" else raw / (1024 * 1024)
+        from app.main import _current_rss_mib, _rss_mib as _peak_rss_mib
+        rss_current_mib = _current_rss_mib()
+        rss_peak_mib = _peak_rss_mib()
     except Exception:
-        rss_mib = None
+        rss_current_mib = None
+        rss_peak_mib = None
 
     # ── 2. DB pool utilization ──────────────────────────────────────────────
     db_pool_info: dict = {}
@@ -1001,7 +992,10 @@ async def get_system_metrics():
     return {
         "process": {
             "pid": os.getpid(),
-            "rss_mib": round(rss_mib, 1) if rss_mib else None,
+            "rss_mib": round(rss_current_mib, 1) if rss_current_mib else None,
+            "rss_current_mib": round(rss_current_mib, 1) if rss_current_mib else None,
+            "rss_peak_mib": round(rss_peak_mib, 1) if rss_peak_mib else None,
+            "ru_maxrss_mib": round(rss_peak_mib, 1) if rss_peak_mib else None,
         },
         "database_pool": db_pool_info,
         "redis": redis_info,

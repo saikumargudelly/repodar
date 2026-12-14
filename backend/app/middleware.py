@@ -50,8 +50,10 @@ class LoggingMiddleware:
                 duration_ms = process_time * 1000
                 status_code = message["status"]
 
-                # Record metrics
-                BackendMetrics.record_latency(scope["path"], duration_ms)
+                # Record metrics keyed by matched FastAPI route template (never raw URL path)
+                route = scope.get("route")
+                route_key = getattr(route, "path", None) or "__unmatched__"
+                BackendMetrics.record_latency(route_key, duration_ms)
                 if status_code == 422:
                     BackendMetrics.record_validation_failure()
                 elif status_code == 401:
