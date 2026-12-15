@@ -1,0 +1,38 @@
+<svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#262524" />
+      <stop offset="100%" stop-color="#1e1d1c" />
+    </linearGradient>
+    <linearGradient id="r-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d29922" />
+      <stop offset="100%" stop-color="#f5b041" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark badge matching Repodar's charcoal theme -->
+  <rect x="4" y="4" width="112" height="112" rx="26" fill="url(#bg-grad)" stroke="#383736" stroke-width="4" />
+
+  <!-- Outer R Shell (bolded for 16px/32px tab legibility) -->
+  <path
+    d="M 35 90 V 42 C 35 28, 46 20, 60 20 C 75 20, 85 30, 85 45 C 85 58, 75 66, 60 66 L 78 86 H 88"
+    stroke="url(#r-grad)"
+    stroke-width="8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Radar sweep arc -->
+  <path
+    d="M 43 45 A 17 17 0 0 1 60 28 A 17 17 0 0 1 72 33"
+    stroke="url(#r-grad)"
+    stroke-width="4"
+    stroke-linecap="round"
+    opacity="0.85"
+  />
+
+  <!-- Radar ping line + nodes -->
+  <line x1="60" y1="45" x2="82" y2="23" stroke="url(#r-grad)" stroke-width="4" stroke-linecap="round" />
+  <circle cx="60" cy="45" r="5" fill="url(#r-grad)" />
+  <circle cx="82" cy="23" r="5.5" fill="#f5b041" />
+</svg>
