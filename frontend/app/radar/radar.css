@@ -1,0 +1,267 @@
+/* Scoped to .radar-page — inherits Repodar's global design tokens from globals.css */
+.radar-page {
+  --bg: var(--bg-primary, #1e1d1c);
+  --rail: var(--bg-surface, #262524);
+  --surface: var(--bg-surface, #262524);
+  --surface-2: var(--bg-elevated, #2e2d2c);
+  --border-hi: rgba(230, 237, 243, 0.22);
+  --text: var(--text-primary, #e6edf3);
+  --muted: var(--text-secondary, #bac3cc);
+  --dim: var(--text-muted, #8b949e);
+  --emerald: var(--accent-green, #3fb950);
+  --violet: #a78bfa;
+  --amber: var(--accent-yellow, #d29922);
+  --sky: #38bdf8;
+  --sans: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  --mono: var(--font-mono, 'JetBrains Mono', 'Fira Code', ui-monospace, monospace);
+
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.radar-page .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-page ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.radar-page ::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+/* Desktop 2-pane stage + optional inspector inside AppShell's 56px rail */
+.radar-shell {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  min-width: 0;
+  min-height: 0;
+}
+
+.radar-shell.has-inspector {
+  grid-template-columns: 1fr 350px;
+}
+
+.radar-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 20px;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.radar-stage-container {
+  flex: 1;
+  min-height: 320px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Desktop-only 100vh viewport lock */
+@media (min-width: 1120px) {
+  .radar-page {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .radar-shell {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .radar-stage-container {
+    min-height: 290px;
+  }
+}
+
+/* Tablet & Mobile (< 1120px): natural vertical scroll + slide-over inspector drawer */
+@media (max-width: 1119px) {
+  .radar-shell,
+  .radar-shell.has-inspector {
+    grid-template-columns: 1fr;
+  }
+
+  .radar-main {
+    padding: 14px 16px 28px;
+    overflow-y: visible;
+  }
+
+  .radar-stage-container {
+    min-height: 440px;
+  }
+}
+
+@media (max-width: 768px) {
+  .radar-main {
+    padding: 68px 12px 24px;
+  }
+}
+
+/* Treemap tiles */
+.radar-tm-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: filter 0.14s ease, border-color 0.14s ease;
+  overflow: hidden;
+  position: relative;
+}
+
+.radar-tm-tile:hover .radar-tm-inner {
+  filter: brightness(1.22);
+  border-color: rgba(255, 255, 255, 0.35);
+  z-index: 4;
+}
+
+.radar-tm-tile.selected .radar-tm-inner {
+  border-color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+/* Breakout (Emerald) 4-tier velocity grade */
+.radar-tm-inner.brk-t4 {
+  background: linear-gradient(160deg, rgba(63, 185, 80, 0.34) 0%, rgba(38, 37, 36, 0.94) 95%);
+  border-color: rgba(63, 185, 80, 0.45);
+}
+.radar-tm-inner.brk-t3 {
+  background: linear-gradient(160deg, rgba(63, 185, 80, 0.23) 0%, rgba(38, 37, 36, 0.94) 95%);
+  border-color: rgba(63, 185, 80, 0.30);
+}
+.radar-tm-inner.brk-t2 {
+  background: linear-gradient(160deg, rgba(63, 185, 80, 0.14) 0%, rgba(38, 37, 36, 0.95) 95%);
+  border-color: rgba(63, 185, 80, 0.18);
+}
+.radar-tm-inner.brk-t1 {
+  background: linear-gradient(160deg, rgba(63, 185, 80, 0.07) 0%, rgba(38, 37, 36, 0.96) 95%);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Early Gem (<1k★ Violet) 4-tier velocity grade */
+.radar-tm-inner.gem-t4 {
+  background: linear-gradient(160deg, rgba(167, 139, 250, 0.34) 0%, rgba(38, 37, 36, 0.94) 95%);
+  border-color: rgba(167, 139, 250, 0.45);
+}
+.radar-tm-inner.gem-t3 {
+  background: linear-gradient(160deg, rgba(167, 139, 250, 0.23) 0%, rgba(38, 37, 36, 0.94) 95%);
+  border-color: rgba(167, 139, 250, 0.30);
+}
+.radar-tm-inner.gem-t2 {
+  background: linear-gradient(160deg, rgba(167, 139, 250, 0.14) 0%, rgba(38, 37, 36, 0.95) 95%);
+  border-color: rgba(167, 139, 250, 0.18);
+}
+.radar-tm-inner.gem-t1 {
+  background: linear-gradient(160deg, rgba(167, 139, 250, 0.07) 0%, rgba(38, 37, 36, 0.96) 95%);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Critical risk (Coral-Red) 4-tier velocity grade */
+.radar-tm-inner.crit-t4,
+.radar-tm-inner.crit-t3,
+.radar-tm-inner.crit-t2,
+.radar-tm-inner.crit-t1 {
+  background: linear-gradient(160deg, rgba(248, 81, 73, 0.22) 0%, rgba(38, 37, 36, 0.94) 95%);
+  border-color: rgba(248, 81, 73, 0.38);
+}
+
+/* Segmented controls & pills */
+.radar-seg {
+  display: inline-flex;
+  background: var(--rail);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.radar-seg button {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  white-space: nowrap;
+}
+
+.radar-seg button:hover {
+  color: var(--text);
+}
+
+.radar-seg button.active {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border-hi);
+}
+
+.radar-hero-card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0.01) 100%);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 13px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.radar-hero-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-hi);
+}
+
+.radar-hero-card.selected {
+  border-color: var(--sky);
+}
+
+.radar-hero-card.gem {
+  background: linear-gradient(145deg, rgba(167, 139, 250, 0.12) 0%, var(--bg-surface, #262524) 75%);
+}
+
+.radar-hero-card.brk {
+  background: linear-gradient(145deg, rgba(63, 185, 80, 0.11) 0%, var(--bg-surface, #262524) 75%);
+}
+
+.radar-hero-card.inf {
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.11) 0%, var(--bg-surface, #262524) 75%);
+}
+
+@keyframes radar-pulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.radar-skeleton {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  animation: radar-pulse 1.5s ease-in-out infinite;
+}

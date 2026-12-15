@@ -121,6 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           marginLeft: isRadar && !isMobile ? "56px" : "var(--sidebar-width, 220px)",
           maxWidth: "100%",
           marginTop: "0px",
+          padding: isRadar ? 0 : undefined,
           overflowX: "hidden",
           transition: "margin-left 0.25s cubic-bezier(0.4, 0, 0.2, 1), margin-top 0.25s ease",
         }}
