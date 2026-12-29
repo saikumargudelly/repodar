@@ -25,6 +25,7 @@ jobs:
     env:
       DATABASE_URL: "sqlite:///:memory:"
       ADMIN_SECRET_KEY: "ci-test-admin-key"
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       ENVIRONMENT: test
     steps:
       - name: Checkout repository
