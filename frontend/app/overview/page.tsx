@@ -2122,7 +2122,9 @@ export default function OverviewPage() {
             </div>
           ) : !categoriesData || categoriesData.length === 0 ? (
             <div className="panel bento-card-row2" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", color: "var(--text-muted)", fontSize: "13px" }}>
-              No category data available for this period.
+              {overview.category_cache_status === "miss"
+                ? "Category data is being prepared."
+                : "No category data available for this period."}
             </div>
           ) : (
             <ModernCategoryTrendScore data={categoriesData} period={period} />

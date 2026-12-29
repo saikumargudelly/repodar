@@ -377,6 +377,7 @@ export interface OverviewResponse {
   discovered_repos: number;  // auto-discovered subset
   healthy_repos: number;     // active repos with sustainability_label == GREEN
   digest_enabled?: boolean;
+  category_cache_status?: "hit" | "miss";
   top_breakout: BreakoutRepo[];
   sustainability_ranking: SustainabilityEntry[];
   category_growth: CategoryMetrics[];
@@ -437,6 +438,7 @@ export interface WeeklyReport {
   tech_stack_trends: { language: string; repo_count: number }[];
   sustainability_watchlist: SustainabilityWatch[];
   strategic_insight: string;
+  category_cache_status?: "hit" | "miss";
 }
 
 export interface BreakoutEntry {

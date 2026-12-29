@@ -7,7 +7,7 @@ Reports are persisted in ecosystem_reports for historical access.
 import json
 import os
 from datetime import date, timedelta
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -60,6 +60,7 @@ class WeeklyReport(BaseModel):
     tech_stack_trends: List[dict]
     sustainability_watchlist: List[SustainabilityWatch]
     strategic_insight: str
+    category_cache_status: Literal["hit", "miss"] = "hit"
 
 
 class MonthlyReport(BaseModel):
@@ -69,6 +70,7 @@ class MonthlyReport(BaseModel):
     category_dominance: List[dict]
     adoption_patterns: str
     infra_layer_shifts: str
+    category_cache_status: Literal["hit", "miss"] = "hit"
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -134,7 +136,7 @@ def get_weekly_report(db: Session = Depends(get_db)):
     """
     from datetime import datetime, timezone
     from sqlalchemy import func
-    from app.routers.dashboard import _load_category_growth_metrics
+    from app.routers.dashboard import _load_category_growth_with_status
 
     today = date.today()
     latest_date = db.query(func.max(ComputedMetric.date)).scalar() or today
@@ -165,7 +167,8 @@ def get_weekly_report(db: Session = Depends(get_db)):
         ))
 
     # ── Section 2: Category Momentum ──
-    cat_data = [c.model_dump() for c in _load_category_growth_metrics(db, period_days=7)]
+    cat_metrics, cat_cache_status = _load_category_growth_with_status(db, period_days=7)
+    cat_data = [c.model_dump() for c in cat_metrics]
     category_momentum = []
     for c in cat_data:
         mg = c.get("mom_growth_pct")
@@ -235,7 +238,12 @@ def get_weekly_report(db: Session = Depends(get_db)):
          "mom_growth_pct": c.mom_growth_pct, "signal": c.signal}
         for c in category_momentum
     ]
-    strategic_insight = _generate_strategic_insight(top_dicts, cat_dicts)
+    if cat_cache_status == "miss":
+        strategic_insight = (
+            "Category data is being prepared. Strategic insight will be available once category metrics are ready."
+        )
+    else:
+        strategic_insight = _generate_strategic_insight(top_dicts, cat_dicts)
 
     report = WeeklyReport(
         week_ending=latest_date.isoformat(),
@@ -245,26 +253,28 @@ def get_weekly_report(db: Session = Depends(get_db)):
         tech_stack_trends=tech_stack_trends,
         sustainability_watchlist=watchlist,
         strategic_insight=strategic_insight,
+        category_cache_status=cat_cache_status,
     )
 
     # Persist to ecosystem_reports; upsert by (period_type, period_label)
-    week_label = latest_date.strftime("%Y-W%W")
-    try:
-        existing = db.query(EcosystemReport).filter_by(
-            period_type="weekly", period_label=week_label
-        ).first()
-        if existing:
-            existing.report_json = report.model_dump_json()
-            existing.generated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        else:
-            db.add(EcosystemReport(
-                period_type="weekly",
-                period_label=week_label,
-                report_json=report.model_dump_json(),
-            ))
-        db.commit()
-    except Exception:
-        db.rollback()  # non-fatal
+    if cat_cache_status == "hit":
+        week_label = latest_date.strftime("%Y-W%W")
+        try:
+            existing = db.query(EcosystemReport).filter_by(
+                period_type="weekly", period_label=week_label
+            ).first()
+            if existing:
+                existing.report_json = report.model_dump_json()
+                existing.generated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            else:
+                db.add(EcosystemReport(
+                    period_type="weekly",
+                    period_label=week_label,
+                    report_json=report.model_dump_json(),
+                ))
+            db.commit()
+        except Exception:
+            db.rollback()  # non-fatal
 
     return report
 
@@ -273,12 +283,24 @@ def get_weekly_report(db: Session = Depends(get_db)):
 def get_monthly_report(db: Session = Depends(get_db)):
     """Macro monthly ecosystem analysis (v1 — structure with available data)."""
     from datetime import datetime, timezone
-    from app.routers.dashboard import _load_category_growth_metrics
+    from app.routers.dashboard import _load_category_growth_with_status
 
     today = date.today()
     month_label = today.strftime("%B %Y")
 
-    cat_data = [c.model_dump() for c in _load_category_growth_metrics(db, period_days=7)]
+    cat_metrics, cat_cache_status = _load_category_growth_with_status(db, period_days=7)
+    if cat_cache_status == "miss":
+        return MonthlyReport(
+            month=month_label,
+            generated_at=datetime.now(timezone.utc).isoformat(),
+            macro_summary=f"In {month_label}, category data is being prepared. Check back after the next scoring run.",
+            category_dominance=[],
+            adoption_patterns="Category data is being prepared.",
+            infra_layer_shifts="Category data is being prepared.",
+            category_cache_status="miss",
+        )
+
+    cat_data = [c.model_dump() for c in cat_metrics]
     category_dominance = sorted(cat_data, key=lambda x: x["total_stars"], reverse=True)
 
     top_cat = category_dominance[0]["category"] if category_dominance else "AI Infrastructure"

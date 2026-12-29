@@ -208,3 +208,58 @@ def test_skips_partial_rows_after_last_complete_day_without_daily_metrics_scan(d
         for sql in executed_sql
     ), f"Unexpected full-history daily_metrics GROUP BY scan: {executed_sql}"
 
+
+def test_overview_and_reports_cache_status_hit_and_miss(db_session):
+    from app.models.ecosystem_report import EcosystemReport
+    from app.routers.dashboard import _load_category_growth_with_status
+    from app.routers.reports import get_monthly_report, get_weekly_report
+
+    # Miss path: empty category_metrics_daily
+    rows, status = _load_category_growth_with_status(db_session, period_days=7)
+    assert rows == []
+    assert status == "miss"
+
+    overview_miss = get_overview.__wrapped__(vertical=None, period="7d", db=db_session)
+    assert overview_miss.category_cache_status == "miss"
+    assert overview_miss.category_growth == []
+
+    with patch("app.routers.reports._generate_strategic_insight") as mock_insight:
+        weekly_miss = get_weekly_report(db=db_session)
+        mock_insight.assert_not_called()
+    assert weekly_miss.category_cache_status == "miss"
+    assert weekly_miss.category_momentum == []
+    assert "being prepared" in weekly_miss.strategic_insight.lower()
+
+    monthly_miss = get_monthly_report(db=db_session)
+    assert monthly_miss.category_cache_status == "miss"
+    assert monthly_miss.category_dominance == []
+    assert "AI Infrastructure" not in monthly_miss.macro_summary
+    assert "Unknown" not in monthly_miss.macro_summary
+    assert "being prepared" in monthly_miss.macro_summary.lower()
+    assert "being prepared" in monthly_miss.adoption_patterns.lower()
+    assert "being prepared" in monthly_miss.infra_layer_shifts.lower()
+    assert db_session.query(EcosystemReport).count() == 0
+
+    # Hit path: populated category_metrics_daily
+    _add_cat_row(db_session, date(2026, 11, 9), "AI / ML", period_days=7, trend=25.0)
+    db_session.commit()
+
+    rows_hit, status_hit = _load_category_growth_with_status(db_session, period_days=7)
+    assert len(rows_hit) == 1
+    assert status_hit == "hit"
+
+    overview_hit = get_overview.__wrapped__(vertical=None, period="7d", db=db_session)
+    assert overview_hit.category_cache_status == "hit"
+    assert [c.category for c in overview_hit.category_growth] == ["AI / ML"]
+
+    with patch("app.routers.reports._generate_strategic_insight", return_value="insight") as mock_insight:
+        weekly_hit = get_weekly_report(db=db_session)
+        mock_insight.assert_called_once()
+    assert weekly_hit.category_cache_status == "hit"
+    assert [c.category for c in weekly_hit.category_momentum] == ["AI / ML"]
+
+    monthly_hit = get_monthly_report(db=db_session)
+    assert monthly_hit.category_cache_status == "hit"
+    assert [c["category"] for c in monthly_hit.category_dominance] == ["AI / ML"]
+    assert "AI / ML" in monthly_hit.macro_summary
+

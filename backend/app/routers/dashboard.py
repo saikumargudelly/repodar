@@ -5,7 +5,7 @@ import asyncio
 import threading
 import time as _time
 from enum import Enum
-from typing import Callable, List, Optional
+from typing import Callable, List, Literal, Optional
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Request, Response
@@ -475,6 +475,7 @@ class OverviewResponse(BaseModel):
     discovered_repos: int     # subset that were auto-discovered (not from seed)
     healthy_repos: int        # total active repos with sustainability_label == GREEN
     digest_enabled: bool = False
+    category_cache_status: Literal["hit", "miss"] = "hit"
     top_breakout: List[BreakoutRepo]
     sustainability_ranking: List[SustainabilityEntry]
     category_growth: List[CategoryMetrics]
@@ -846,13 +847,15 @@ def _overview_cache_key_builder(
     return f"{namespace}:overview:{p}:{v}"
 
 
-def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[CategoryMetrics]:
+def _load_category_growth_with_status(
+    db: Session, period_days: int = 7
+) -> tuple[List[CategoryMetrics], Literal["hit", "miss"]]:
     """Load pre-aggregated category growth from CategoryMetricDaily without full-history scans.
 
     Selects the newest date for `period_days` meeting both completeness thresholds
     (>= 50% of peak category count and >= 50% of peak repo_count sum across all
-    cached dates for that period). Returns [] on a cache miss so user requests
-    never scan full daily_metrics history.
+    cached dates for that period). Returns ([], "miss") on a cache miss so user
+    requests never scan full daily_metrics history.
     """
     all_dates = (
         db.query(
@@ -891,30 +894,38 @@ def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[Cat
             if earliest_dm_dt
             else 0
         )
-        return [
-            CategoryMetrics(
-                category=c.category,
-                total_stars=c.total_stars,
-                total_contributors=c.total_contributors,
-                total_merged_prs=c.total_merged_prs,
-                weekly_velocity=c.weekly_velocity,
-                mom_growth_pct=c.mom_growth_pct,
-                repo_count=c.repo_count,
-                period_star_gain=c.period_star_gain,
-                period_pr_gain=c.period_pr_gain,
-                avg_open_prs=c.avg_open_prs,
-                trend_composite=c.trend_composite,
-                data_as_of=data_as_of,
-                data_days_available=data_days_available,
-            )
-            for c in sorted(cached, key=lambda x: x.trend_composite, reverse=True)
-        ]
+        return (
+            [
+                CategoryMetrics(
+                    category=c.category,
+                    total_stars=c.total_stars,
+                    total_contributors=c.total_contributors,
+                    total_merged_prs=c.total_merged_prs,
+                    weekly_velocity=c.weekly_velocity,
+                    mom_growth_pct=c.mom_growth_pct,
+                    repo_count=c.repo_count,
+                    period_star_gain=c.period_star_gain,
+                    period_pr_gain=c.period_pr_gain,
+                    avg_open_prs=c.avg_open_prs,
+                    trend_composite=c.trend_composite,
+                    data_as_of=data_as_of,
+                    data_days_available=data_days_available,
+                )
+                for c in sorted(cached, key=lambda x: x.trend_composite, reverse=True)
+            ],
+            "hit",
+        )
 
     logger.warning(
         "Category metrics cache miss for period_days=%s; returning empty list instead of running live full-history scan",
         period_days,
     )
-    return []
+    return [], "miss"
+
+
+def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[CategoryMetrics]:
+    """Load pre-aggregated category growth from CategoryMetricDaily without full-history scans."""
+    return _load_category_growth_with_status(db, period_days=period_days)[0]
 
 
 @router.get("/overview", response_model=OverviewResponse)
@@ -1012,7 +1023,7 @@ def get_overview(
         ))
 
     days = PERIOD_DAYS.get(period, 7)
-    cat_metrics = _load_category_growth_metrics(db, period_days=days)
+    cat_metrics, cat_cache_status = _load_category_growth_with_status(db, period_days=days)
 
     if vertical_cats:
         cat_metrics = [c for c in cat_metrics if c.category in vertical_cats]
@@ -1048,6 +1059,7 @@ def get_overview(
         discovered_repos=discovered_repos,
         healthy_repos=healthy_repos,
         digest_enabled=digest_enabled,
+        category_cache_status=cat_cache_status,
         top_breakout=breakout_detected[:10],
         sustainability_ranking=sustain_scored[:20],
         category_growth=cat_metrics,
