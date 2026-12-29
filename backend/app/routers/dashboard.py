@@ -2082,7 +2082,7 @@ class LeaderboardResponse(BaseModel):
 
 
 _LEADERBOARD_CACHE_TTL_SECS = 180
-_LEADERBOARD_GITHUB_DEADLINE_SECS = 12.0
+_LEADERBOARD_GITHUB_DEADLINE_SECS = 8.0
 
 
 def _leaderboard_cache_key_builder(

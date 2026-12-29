@@ -281,62 +281,112 @@ def test_search_router_end_to_end_deadline_headers_and_db_fallback():
 def test_dashboard_leaderboard_3_queries_under_2_to_3s_latency_while_pipeline_busy():
     """
     Simulate dashboard's 3 coalesced GitHub queries with 2.5s HTTP latency while the
-    pipeline just fired a slot (3.0s min_interval at 20 RPM). Measure whether an 8s
-    end-to-end deadline returns partial results vs full 3/3 results at 12s.
+    pipeline just fired a slot (3.0s min_interval at 20 RPM) using the configured 8.0s
+    deadline (under frontend REQUEST_TIMEOUT_MS = 10s). Verify the deadline cuts off
+    slow calls cleanly with partial results that are NOT written to FastAPICache.
     """
-    async def _run(deadline_secs: float, scale: float = 0.05) -> tuple[int, dict]:
-        # Scale 1 real second -> 0.05s for fast deterministic test execution
-        min_interval = 3.0 * scale
-        http_latency = 2.5 * scale
-        limiter = github_search.AsyncRateLimiter(rate_limit=1, period=min_interval)
-        # Pipeline just consumed a slot right before dashboard arrived
+    from app.routers import dashboard as dash_router
+    from fastapi_cache import FastAPICache
+    from fastapi_cache.backends.inmemory import InMemoryBackend
+
+    assert dash_router._LEADERBOARD_GITHUB_DEADLINE_SECS == 8.0
+
+    backend = InMemoryBackend()
+    backend._store.clear()
+    FastAPICache.init(backend, prefix=FastAPICache.get_prefix() or "fastapi-cache-test")
+    active_prefix = FastAPICache.get_prefix()
+    expected_key = f"{active_prefix}:dashboard:leaderboard:7d:all:devtools:10"
+
+    scale = 0.05  # 1 simulated second -> 0.05 real seconds
+    min_interval = 3.0 * scale
+    http_latency = 2.5 * scale
+    limiter = github_search.AsyncRateLimiter(rate_limit=1, period=min_interval)
+
+    def _slow_get(url, headers=None, params=None, timeout=None):
+        class _DelayedResp:
+            status = 200
+            headers = {"X-RateLimit-Remaining": "25", "X-RateLimit-Reset": str(int(time.time()) + 60)}
+
+            async def json(self):
+                await asyncio.sleep(http_latency)
+                q = (params or {}).get("q", "")
+                return {
+                    "items": [{
+                        "full_name": f"org/repo-{abs(hash(q)) % 10000}",
+                        "stargazers_count": 500,
+                        "forks_count": 20,
+                        "open_issues_count": 2,
+                        "description": "Slow repo",
+                        "language": "Python",
+                        "topics": ["devtools"],
+                        "created_at": "2026-01-01T00:00:00Z",
+                        "pushed_at": "2026-12-28T00:00:00Z",
+                    }]
+                }
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+        return _DelayedResp()
+
+    sess = MagicMock()
+    sess.get = MagicMock(side_effect=_slow_get)
+    sess.__aenter__ = AsyncMock(return_value=sess)
+    sess.__aexit__ = AsyncMock(return_value=False)
+
+    # First verify raw _fetch_search returns partial (<3/3) when pipeline just consumed a slot
+    async def _run_raw():
         assert await limiter.acquire(priority=False) is True
-
-        def _slow_get(url, headers=None, params=None, timeout=None):
-            class _DelayedResp:
-                status = 200
-                headers = {"X-RateLimit-Remaining": "25", "X-RateLimit-Reset": str(int(time.time()) + 60)}
-
-                async def json(self):
-                    await asyncio.sleep(http_latency)
-                    q = (params or {}).get("q", "")
-                    return {"items": [{"full_name": f"org/{abs(hash(q)) % 10000}", "stargazers_count": 500}]}
-
-                async def __aenter__(self):
-                    return self
-
-                async def __aexit__(self, *args):
-                    return False
-
-            return _DelayedResp()
-
-        sess = MagicMock()
-        sess.get = MagicMock(side_effect=_slow_get)
-        sess.__aenter__ = AsyncMock(return_value=sess)
-        sess.__aexit__ = AsyncMock(return_value=False)
-
-        topics = [f"topic:t{i}" for i in range(12)]  # 3 coalesced groups of 4
         tracker: dict = {}
         with patch.object(github_search, "_SEARCH_LIMITER", limiter), \
              patch("app.services.github_search.aiohttp.ClientSession", return_value=sess):
-            results = await github_search._fetch_search(
+            items = await github_search._fetch_search(
                 "7d",
-                limit=30,
-                topics=topics,
+                limit=10,
+                topics=[f"topic:t{i}" for i in range(12)],
                 priority=True,
-                deadline=time.monotonic() + (deadline_secs * scale),
+                deadline=time.monotonic() + (dash_router._LEADERBOARD_GITHUB_DEADLINE_SECS * scale),
                 status_tracker=tracker,
             )
-        return len(results), tracker
+        return items, tracker
 
-    count_8s, tracker_8s = asyncio.run(_run(8.0))
-    count_12s, tracker_12s = asyncio.run(_run(12.0))
+    raw_items, raw_tracker = asyncio.run(_run_raw())
+    assert raw_tracker["total_batches"] == 3
+    assert raw_tracker["completed_batches"] < 3 or raw_tracker["timed_out"] is True
+    assert len(raw_items) < 3
 
-    assert tracker_8s["total_batches"] == 3
-    assert tracker_12s["total_batches"] == 3
-    # Record exact behavior: 8s frequently returns partial (1-2/3), whereas 12s completes 3/3
-    assert count_8s < 3 or tracker_8s["completed_batches"] < 3
-    assert count_12s == 3 and tracker_12s["completed_batches"] == 3 and not tracker_12s["timed_out"]
+    # Verify get_leaderboard returns 200 OK with Cache-Control: no-store and skips caching
+    mini_app = FastAPI()
+    mini_app.include_router(dash_router.router)
+    empty_db = MagicMock()
+    empty_db.bind = None
+    empty_db.query.return_value.outerjoin.return_value.filter.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = []
+    empty_db.query.return_value.outerjoin.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = []
+    mini_app.dependency_overrides[dash_router.get_db] = lambda: empty_db
+
+    orig_fetch = github_search._fetch_search
+
+    async def _scaled_fetch(*args, deadline=None, **kwargs):
+        return await orig_fetch(*args, deadline=time.monotonic() + (dash_router._LEADERBOARD_GITHUB_DEADLINE_SECS * scale), **kwargs)
+
+    limiter2 = github_search.AsyncRateLimiter(rate_limit=1, period=min_interval)
+    asyncio.run(limiter2.acquire(priority=False))
+
+    client = TestClient(mini_app)
+    with patch.object(dash_router, "_fetch_telemetry_meta", return_value=(datetime.now(timezone.utc).date(), None, None)), \
+         patch.object(github_search, "_SEARCH_LIMITER", limiter2), \
+         patch.object(github_search, "_fetch_search", side_effect=_scaled_fetch), \
+         patch("app.services.github_search.aiohttp.ClientSession", return_value=sess):
+        resp = client.get("/dashboard/leaderboard?period=7d&vertical=devtools&limit=10")
+
+    assert resp.status_code == 200
+    assert resp.headers.get("cache-control") == "no-store"
+    assert resp.headers.get("x-fastapi-cache") == "BYPASS"
+    assert expected_key not in backend._store
+    assert 1 <= len(resp.json()["entries"]) < 3
 
 
 def test_dashboard_leaderboard_end_to_end_deadline_preserves_cache_key_and_skips_partial_results():
