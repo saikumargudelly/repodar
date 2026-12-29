@@ -56,7 +56,7 @@ def enrich_top_repos_with_explanations(top_n: int = 20) -> int:
     Finds the top-N trending repos without explanations and generates them.
     Called after daily scoring. Returns count of explanations written.
     """
-    from app.database import SessionLocal
+    from app.database import PipelineSessionLocal as SessionLocal
     from app.models import Repository, ComputedMetric
     from datetime import date, datetime, timezone
 
@@ -193,7 +193,7 @@ def enrich_repos_with_summaries(top_n: int = 30, score_delta_threshold: float = 
 
     Returns count of summaries written.
     """
-    from app.database import SessionLocal
+    from app.database import PipelineSessionLocal as SessionLocal
     from app.models import Repository, ComputedMetric, DailyMetric
     from datetime import date, datetime, timezone, timedelta
 

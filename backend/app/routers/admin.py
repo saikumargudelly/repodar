@@ -184,7 +184,7 @@ async def trigger_backfill(background_tasks: BackgroundTasks):
         import logging
         from datetime import datetime, timezone
 
-        from app.database import SessionLocal
+        from app.database import PipelineSessionLocal as SessionLocal
         from app.models import Repository
         from app.services.github_client import fetch_repo_metrics
         from app.services.ingestion import _parse_github_created_at
@@ -346,7 +346,7 @@ async def trigger_discovery():
     from app.services.ingestion import auto_discover_and_sync, deactivate_stale_repos
 
     try:
-        from app.database import SessionLocal
+        from app.database import PipelineSessionLocal as SessionLocal
         db_heal = SessionLocal()
         try:
             deduplicate_repositories_logic(db_heal)
@@ -582,7 +582,7 @@ async def trigger_deduplicate(db: Session = Depends(get_db)):
 def get_status():
     """Pipeline health: repo count, latest ingestion date, latest scoring date."""
     from datetime import date as _date
-    from app.database import SessionLocal
+    from app.database import PipelineSessionLocal as SessionLocal
     from app.models import Repository, DailyMetric, ComputedMetric, TrendAlert
 
     db = SessionLocal()

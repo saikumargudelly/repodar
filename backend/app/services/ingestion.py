@@ -20,7 +20,7 @@ from datetime import datetime, timezone, date, timedelta
 
 INGEST_BATCH_SIZE = int(os.getenv("INGEST_BATCH_SIZE", "100"))
 
-from app.database import SessionLocal
+from app.database import PipelineSessionLocal as SessionLocal
 from app.models import Repository, DailyMetric
 from app.utils.executor import run_in_pipeline_thread
 from app.services.github_client import (

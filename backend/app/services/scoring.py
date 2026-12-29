@@ -12,7 +12,7 @@ from datetime import date, datetime, timezone, timedelta
 from collections import defaultdict
 
 from sqlalchemy import func
-from app.database import SessionLocal
+from app.database import PipelineSessionLocal as SessionLocal
 from app.models import Repository, DailyMetric, ComputedMetric, TrendAlert, CategoryMetricDaily
 from app.services.alert_engine import evaluate_alert_rules
 

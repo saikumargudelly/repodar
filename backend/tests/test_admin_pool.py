@@ -109,3 +109,29 @@ def test_postgres_pool_and_timeout_env_overrides(monkeypatch):
         db_mod.SessionLocal = orig_session
         db_mod.PipelineSessionLocal = orig_pipeline_session
         db_mod.Base = orig_base
+
+
+def test_pipeline_modules_use_pipeline_session():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent / "app"
+    pipeline_files = [
+        "services/ingestion.py",
+        "services/scoring.py",
+        "services/commit_activity.py",
+        "services/explanation.py",
+        "services/github_search.py",
+        "services/notification_service.py",
+        "services/releases.py",
+        "services/social_mentions.py",
+        "services/weekly_snapshots.py",
+        "seed/seeder.py",
+        "seed/cleanup_categories.py",
+        "routers/admin.py",
+        "main.py",
+    ]
+    for rel in pipeline_files:
+        text = (root / rel).read_text()
+        assert "from app.database import SessionLocal" not in text, (
+            f"{rel} still imports API SessionLocal instead of PipelineSessionLocal"
+        )

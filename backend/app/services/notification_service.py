@@ -4,7 +4,7 @@ from typing import Literal
 
 from sqlalchemy import func
 
-from app.database import SessionLocal
+from app.database import PipelineSessionLocal as SessionLocal
 from app.models import AlertNotification, ComputedMetric, Repository, Subscriber, TrendAlert
 from app.models.watchlist import WatchlistItem
 from app.services.email_service import FRONTEND_URL, build_digest_email, build_watchlist_alert_email, send_email

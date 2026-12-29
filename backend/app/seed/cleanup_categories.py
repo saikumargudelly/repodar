@@ -1,5 +1,5 @@
 import logging
-from app.database import SessionLocal
+from app.database import PipelineSessionLocal as SessionLocal
 from app.models import Repository, CategoryMetricDaily
 from app.services.scoring import _write_category_metrics_cache
 

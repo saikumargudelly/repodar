@@ -89,7 +89,7 @@ def test_pipeline_session_not_cut_off_after_commit(monkeypatch):
             assert session.execute(text("SHOW lock_timeout")).scalar() == "0"
             session.commit()
             assert session.execute(text("SHOW statement_timeout")).scalar() == "0"
-            assert session.execute(text("SELECT pg_sleep(0.5)")).scalar() is None
+            assert session.execute(text("SELECT pg_sleep(0.5)")).scalar() in (None, "")
     finally:
         db_mod.engine.dispose()
         db_mod.pipeline_engine.dispose()

@@ -12,7 +12,7 @@ from pathlib import Path
 # Allow running directly: python -m app.seed.seeder
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from app.database import SessionLocal, engine
+from app.database import PipelineSessionLocal as SessionLocal, engine
 from app.models import Repository
 from app.models.repository import Base  # noqa – triggers Base registration
 

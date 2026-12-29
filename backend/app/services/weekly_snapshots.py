@@ -25,7 +25,7 @@ def publish_weekly_snapshot() -> dict:
     Create an immutable weekly snapshot of the top-25 repos by TrendScore.
     Skips if a snapshot for the current week already exists.
     """
-    from app.database import SessionLocal
+    from app.database import PipelineSessionLocal as SessionLocal
     from app.models import Repository, ComputedMetric, DailyMetric
     from app.models.weekly_snapshot import WeeklySnapshot
 
