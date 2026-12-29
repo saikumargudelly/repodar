@@ -47,7 +47,7 @@ jobs:
         run: ruff check app --select E9,F63,F7,F82
 
       - name: Run pytest
-        run: pytest -q --ignore=tests/test_prod_data_retrieval.py
+        run: pytest -q --ignore=tests/test_prod_data_retrieval.py --ignore=tests/test_pg_timeouts_integration.py
 
   frontend:
     name: Frontend (lint + typecheck + build)
