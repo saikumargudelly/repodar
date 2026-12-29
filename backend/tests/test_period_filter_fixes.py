@@ -315,3 +315,58 @@ def test_weekly_velocity_uses_same_start_snapshot_as_gain_30d_vs_90d():
     # Exact span from 2026-05-31 to 2026-07-01 is 31.0 days -> 310 / 31 * 7 = 70.0/wk in BOTH 30d and 90d
     assert r30[0]["weekly_velocity"] == r90[0]["weekly_velocity"] == 70.0
     db.close()
+
+
+def test_skips_partial_latest_snapshot_day():
+    db = _make_session()
+    for i in range(6):
+        db.add(
+            Repository(
+                id=f"rc-{i}",
+                owner="acme",
+                name=f"repo-{i}",
+                category="AI / ML",
+                github_url=f"https://github.com/acme/repo-{i}",
+                is_active=True,
+            )
+        )
+    db.flush()
+
+    # Complete snapshot on 2026-11-09 (all 6 repos)
+    for i in range(6):
+        db.add(
+            DailyMetric(
+                id=f"full-{i}",
+                repo_id=f"rc-{i}",
+                captured_at=datetime(2026, 11, 9, 12, 0, 0),
+                stars=1000 + i * 10,
+                merged_prs=50,
+                daily_star_delta=10,
+                daily_pr_delta=1,
+                contributors=5,
+                open_prs=2,
+                open_issues=3,
+                releases=1,
+            )
+        )
+    # Partial snapshot on 2026-12-29 (only 1 of 6 repos < 50% threshold)
+    db.add(
+        DailyMetric(
+            id="partial-0",
+            repo_id="rc-0",
+            captured_at=datetime(2026, 12, 29, 8, 0, 0),
+            stars=1500,
+            merged_prs=60,
+            daily_star_delta=500,
+            daily_pr_delta=10,
+            contributors=5,
+            open_prs=2,
+            open_issues=3,
+            releases=1,
+        )
+    )
+    db.commit()
+
+    res = compute_category_growth(days=7, db=db)
+    assert res[0]["data_as_of"] == "2026-11-09"
+    db.close()

@@ -315,13 +315,36 @@ def compute_category_growth(days: int = 7, db=None) -> list[dict]:
             func.max(DailyMetric.captured_at),
         ).first()
         earliest_dm_dt, latest_dm_dt = dm_bounds if dm_bounds else (None, None)
+
+        # Pick the last COMPLETE snapshot date, skipping partial trailing days
+        # (complete = at least 50% of the peak distinct-repo count across the latest 30 dates).
+        date_expr = func.date(DailyMetric.captured_at)
+        recent_date_counts = (
+            db.query(
+                date_expr.label("d"),
+                func.count(func.distinct(DailyMetric.repo_id)).label("repo_cnt"),
+            )
+            .group_by(date_expr)
+            .order_by(date_expr.desc())
+            .limit(30)
+            .all()
+        )
         today_ref = latest_dm_dt.date() if latest_dm_dt else _today()
+        if recent_date_counts:
+            max_cnt = max(row.repo_cnt for row in recent_date_counts)
+            min_complete_cnt = max(1, int(max_cnt * 0.5))
+            for row in recent_date_counts:
+                if row.repo_cnt >= min_complete_cnt:
+                    d_val = row.d
+                    today_ref = date.fromisoformat(d_val) if isinstance(d_val, str) else d_val
+                    break
+
         data_days_available = (
-            max((latest_dm_dt.date() - earliest_dm_dt.date()).days, 0)
-            if (earliest_dm_dt and latest_dm_dt)
+            max((today_ref - earliest_dm_dt.date()).days, 0)
+            if earliest_dm_dt
             else 0
         )
-        data_as_of = latest_dm_dt.date().isoformat() if latest_dm_dt else today_ref.isoformat()
+        data_as_of = today_ref.isoformat()
 
         window_days = max(int(days or 1), 1)
         period_cutoff_dt = datetime.combine(today_ref - timedelta(days=window_days), datetime.min.time())
