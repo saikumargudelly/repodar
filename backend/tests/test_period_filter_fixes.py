@@ -369,4 +369,63 @@ def test_skips_partial_latest_snapshot_day():
 
     res = compute_category_growth(days=7, db=db)
     assert res[0]["data_as_of"] == "2026-11-09"
+    # Totals must ignore the partial 2026-12-29 row (stars=1500, merged_prs=60)
+    assert res[0]["total_stars"] == sum(1000 + i * 10 for i in range(6))
+    assert res[0]["total_merged_prs"] == 300
+    db.close()
+
+
+def test_cache_write_and_read_with_partial_latest_day():
+    from app.models import CategoryMetricDaily
+    from app.services.scoring import _write_category_metrics_cache
+
+    db = _make_session()
+    for i in range(4):
+        db.add(
+            Repository(
+                id=f"cw-{i}",
+                owner="acme",
+                name=f"repo-{i}",
+                category="AI / ML",
+                github_url=f"https://github.com/acme/repo-{i}",
+                is_active=True,
+            )
+        )
+    db.flush()
+
+    for i in range(4):
+        db.add(
+            DailyMetric(
+                id=f"cw-full-{i}",
+                repo_id=f"cw-{i}",
+                captured_at=datetime(2026, 11, 9, 12, 0, 0),
+                stars=1000,
+                merged_prs=50,
+            )
+        )
+    db.add(
+        DailyMetric(
+            id="cw-partial-0",
+            repo_id="cw-0",
+            captured_at=datetime(2026, 12, 29, 8, 0, 0),
+            stars=9999,
+            merged_prs=999,
+        )
+    )
+    db.commit()
+
+    written = _write_category_metrics_cache(db, days=7)
+    db.commit()
+    assert written == 1
+
+    cached_row = db.query(CategoryMetricDaily).filter_by(period_days=7).one()
+    assert cached_row.date.isoformat() == "2026-11-09"
+    assert cached_row.total_stars == 4000
+    assert cached_row.total_merged_prs == 200
+
+    loaded = _load_category_growth_metrics(db, period_days=7)
+    assert len(loaded) == 1
+    assert loaded[0].data_as_of == "2026-11-09"
+    assert loaded[0].total_stars == 4000
+    assert loaded[0].total_merged_prs == 200
     db.close()

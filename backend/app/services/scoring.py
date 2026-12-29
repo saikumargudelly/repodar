@@ -350,7 +350,10 @@ def compute_category_growth(days: int = 7, db=None) -> list[dict]:
         period_cutoff_dt = datetime.combine(today_ref - timedelta(days=window_days), datetime.min.time())
         prior_period_start_dt = datetime.combine(today_ref - timedelta(days=window_days * 2), datetime.min.time())
 
-        # Base set: ALL active repos with at least one DailyMetric row (consistent across all periods).
+        # Exclude any partial trailing snapshots after today_ref from all calculations & totals.
+        complete_end_dt = datetime.combine(today_ref, datetime.max.time())
+
+        # Base set: ALL active repos with at least one DailyMetric row on or before today_ref.
         base_subq = (
             db.query(
                 DailyMetric.repo_id.label("repo_id"),
@@ -358,11 +361,12 @@ def compute_category_growth(days: int = 7, db=None) -> list[dict]:
                 func.max(case((DailyMetric.stars > 0, DailyMetric.stars), else_=0)).label("last_good_stars"),
                 func.max(case((DailyMetric.merged_prs > 0, DailyMetric.merged_prs), else_=0)).label("last_good_merged_prs"),
             )
+            .filter(DailyMetric.captured_at <= complete_end_dt)
             .group_by(DailyMetric.repo_id)
             .subquery()
         )
 
-        # Period-window aggregates (computed over the selected window_days).
+        # Period-window aggregates (computed over the selected window_days up to today_ref).
         win_subq = (
             db.query(
                 DailyMetric.repo_id.label("repo_id"),
@@ -386,6 +390,7 @@ def compute_category_growth(days: int = 7, db=None) -> list[dict]:
                     0,
                 ).label("prior_period_star_delta"),
             )
+            .filter(DailyMetric.captured_at <= complete_end_dt)
             .group_by(DailyMetric.repo_id)
             .subquery()
         )
@@ -871,11 +876,12 @@ def _write_category_metrics_cache(db, days: int = 7) -> int:
     Computes category growth metrics for `days` and upserts rows into
     `category_metrics_daily`.
     """
-    latest_dm = db.query(func.max(DailyMetric.captured_at)).scalar()
-    today = latest_dm.date() if latest_dm else _today()
-    rows = compute_category_growth(days=days)
+    rows = compute_category_growth(days=days, db=db)
     if not rows:
         return 0
+    # Stamp cache rows with the last COMPLETE snapshot date returned by compute_category_growth.
+    data_as_of_str = rows[0].get("data_as_of")
+    today = date.fromisoformat(data_as_of_str) if data_as_of_str else _today()
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     written = 0

@@ -847,15 +847,48 @@ def _overview_cache_key_builder(
     return f"{namespace}:overview:{p}:{v}"
 
 
+def _last_complete_snapshot_date(db: Session) -> Optional[date]:
+    """
+    Return the most recent DailyMetric date whose distinct repo count is at least
+    50% of the peak count across the latest 30 snapshot dates.
+    """
+    date_expr = func.date(DailyMetric.captured_at)
+    recent_date_counts = (
+        db.query(
+            date_expr.label("d"),
+            func.count(func.distinct(DailyMetric.repo_id)).label("repo_cnt"),
+        )
+        .group_by(date_expr)
+        .order_by(date_expr.desc())
+        .limit(30)
+        .all()
+    )
+    if not recent_date_counts:
+        return None
+    max_cnt = max(row.repo_cnt for row in recent_date_counts)
+    min_complete_cnt = max(1, int(max_cnt * 0.5))
+    for row in recent_date_counts:
+        if row.repo_cnt >= min_complete_cnt:
+            d_val = row.d
+            return date.fromisoformat(d_val) if isinstance(d_val, str) else d_val
+    return None
+
+
 def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[CategoryMetrics]:
     """Load pre-aggregated category growth from CategoryMetricDaily with live compute fallback."""
-    recent_dates = (
+    last_complete = _last_complete_snapshot_date(db)
+    recent_q = (
         db.query(
             CategoryMetricDaily.date,
             func.count(CategoryMetricDaily.category).label("cat_count"),
             func.coalesce(func.sum(CategoryMetricDaily.repo_count), 0).label("repo_sum"),
         )
         .filter(CategoryMetricDaily.period_days == period_days)
+    )
+    if last_complete is not None:
+        recent_q = recent_q.filter(CategoryMetricDaily.date <= last_complete)
+    recent_dates = (
+        recent_q
         .group_by(CategoryMetricDaily.date)
         .order_by(CategoryMetricDaily.date.desc())
         .limit(7)
@@ -878,15 +911,12 @@ def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[Cat
             .all()
         )
     if cached:
-        dm_bounds = db.query(
-            func.min(DailyMetric.captured_at),
-            func.max(DailyMetric.captured_at),
-        ).first()
-        earliest_dm_dt, latest_dm_dt = dm_bounds if dm_bounds else (None, None)
-        data_as_of = latest_dm_dt.date().isoformat() if latest_dm_dt else selected_date.isoformat()
+        earliest_dm_dt = db.query(func.min(DailyMetric.captured_at)).scalar()
+        effective_date = last_complete if last_complete is not None else selected_date
+        data_as_of = effective_date.isoformat()
         data_days_available = (
-            max((latest_dm_dt.date() - earliest_dm_dt.date()).days, 0)
-            if (earliest_dm_dt and latest_dm_dt)
+            max((effective_date - earliest_dm_dt.date()).days, 0)
+            if earliest_dm_dt
             else 0
         )
         return [
