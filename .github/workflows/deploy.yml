@@ -1,0 +1,101 @@
+name: Deploy Production
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-backend-oci:
+    name: Deploy Backend (OCI systemd)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ secrets.OCI_BACKEND_URL }}
+    steps:
+      - name: Deploy and restart systemd service on OCI
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          OCI_APP_DIR: ${{ secrets.OCI_APP_DIR }}
+          SERVICE_NAME: ${{ vars.OCI_SERVICE_NAME || 'repodar-frontend' }}
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: ${{ secrets.OCI_USER }}
+          key: ${{ secrets.OCI_SSH_KEY }}
+          envs: OCI_APP_DIR,SERVICE_NAME
+          script_stop: true
+          script: |
+            set -euo pipefail
+            cd "${OCI_APP_DIR}"
+
+            echo "=== Pull latest main ==="
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "=== Install backend dependencies & migrate ==="
+            cd backend
+            venv/bin/pip install -q -r requirements.txt
+            venv/bin/python -m alembic upgrade head
+
+            echo "=== Restart service: ${SERVICE_NAME} ==="
+            sudo systemctl restart "${SERVICE_NAME}"
+
+            echo "=== Verify /health ==="
+            for i in $(seq 1 6); do
+              status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://127.0.0.1:8000/health" || echo "000")
+              echo "Health check ${i}/6: HTTP ${status}"
+              if [ "${status}" = "200" ]; then
+                echo "Backend deployed and healthy."
+                exit 0
+              fi
+              sleep 5
+            done
+
+            echo "ERROR: Backend failed /health check after restart."
+            sudo systemctl status "${SERVICE_NAME}" --no-pager -n 30 || true
+            exit 1
+
+  verify-frontend-vercel:
+    name: Verify Frontend (Vercel)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: production
+    steps:
+      - name: Smoke check Vercel production URL
+        env:
+          SITE_URL: ${{ vars.SITE_URL || secrets.NEXT_PUBLIC_SITE_URL }}
+        run: |
+          if [ -z "${SITE_URL}" ]; then
+            echo "SITE_URL / NEXT_PUBLIC_SITE_URL not configured — skipping smoke check (Vercel Git integration deploys automatically)."
+            exit 0
+          fi
+
+          for i in $(seq 1 6); do
+            status=$(curl -s -L -o /dev/null -w "%{http_code}" --max-time 10 "${SITE_URL}" || echo "000")
+            echo "Frontend check ${i}/6: ${SITE_URL} -> HTTP ${status}"
+            if [ "${status}" = "200" ]; then
+              echo "Frontend is reachable."
+              exit 0
+            fi
+            sleep 10
+          done
+
+          echo "ERROR: Frontend smoke check failed for ${SITE_URL}"
+          exit 1
