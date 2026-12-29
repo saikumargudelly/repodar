@@ -79,7 +79,7 @@ def test_falls_back_to_live_compute_when_no_cached_rows(db_session):
     }
     with patch("app.routers.dashboard.compute_category_growth", return_value=[fallback_row]) as mock_compute:
         result = _load_category_growth_metrics(db_session, period_days=90)
-        mock_compute.assert_called_once_with(days=90)
+        mock_compute.assert_called_once_with(days=90, db=db_session)
         assert len(result) == 1
         assert result[0].category == "live_cat"
 
@@ -108,4 +108,51 @@ def test_get_overview_passes_period_to_category_loader(db_session):
 
     overview_30d = get_overview.__wrapped__(vertical=None, period="30d", db=db_session)
     assert [c.category for c in overview_30d.category_growth] == ["cat_30d"]
+
+
+def test_cached_reads_ignore_rows_after_last_complete_snapshot(db_session):
+    from datetime import datetime
+    from app.models import DailyMetric, Repository
+
+    for i in range(4):
+        db_session.add(
+            Repository(
+                id=f"cr-{i}",
+                owner="acme",
+                name=f"repo-{i}",
+                category="AI / ML",
+                github_url=f"https://github.com/acme/repo-{i}",
+                is_active=True,
+            )
+        )
+    db_session.flush()
+
+    complete_date = date(2026, 11, 9)
+    partial_date = date(2026, 12, 29)
+    for i in range(4):
+        db_session.add(
+            DailyMetric(
+                id=f"dm-full-{i}",
+                repo_id=f"cr-{i}",
+                captured_at=datetime(2026, 11, 9, 12, 0, 0),
+                stars=1000,
+                merged_prs=50,
+            )
+        )
+    db_session.add(
+        DailyMetric(
+            id="dm-partial-0",
+            repo_id="cr-0",
+            captured_at=datetime(2026, 12, 29, 8, 0, 0),
+            stars=1100,
+            merged_prs=55,
+        )
+    )
+
+    _add_cat_row(db_session, complete_date, "complete_cat", period_days=7, trend=10.0)
+    _add_cat_row(db_session, partial_date, "future_partial_cat", period_days=7, trend=99.0)
+    db_session.commit()
+
+    result = _load_category_growth_metrics(db_session, period_days=7)
+    assert [c.category for c in result] == ["complete_cat"]
 

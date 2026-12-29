@@ -327,7 +327,7 @@ export function ModernCategoryTrendScore({
                     minWidth: "54px",
                     textAlign: "right",
                   }}>
-                    +{formatNumber(item.period_star_gain)}
+                    {item.period_star_gain >= 0 ? "+" : "-"}{formatNumber(Math.abs(item.period_star_gain))}
                   </span>
                 </div>
               </div>
@@ -386,7 +386,7 @@ export function ModernCategoryTrendScore({
               <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.025)", borderRadius: "8px" }}>
                 <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 500 }}>Star Velocity</span>
                 <span style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--accent-green)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", marginTop: "2px" }}>
-                  +{formatNumber(activeCategory.period_star_gain)}
+                  {activeCategory.period_star_gain >= 0 ? "+" : "-"}{formatNumber(Math.abs(activeCategory.period_star_gain))}
                 </span>
               </div>
               <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.025)", borderRadius: "8px" }}>
@@ -403,8 +403,10 @@ export function ModernCategoryTrendScore({
               </div>
               <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.025)", borderRadius: "8px" }}>
                 <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 500 }}>MoM Growth</span>
-                <span style={{ display: "block", fontSize: "13px", fontWeight: 600, color: activeCategory.mom_growth_pct >= 0 ? "var(--accent-green)" : "var(--accent-red)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", marginTop: "2px" }}>
-                  {activeCategory.mom_growth_pct >= 0 ? "+" : ""}{activeCategory.mom_growth_pct.toFixed(1)}%
+                <span style={{ display: "block", fontSize: "13px", fontWeight: 600, color: activeCategory.mom_growth_pct == null ? "var(--text-muted)" : activeCategory.mom_growth_pct >= 0 ? "var(--accent-green)" : "var(--accent-red)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", marginTop: "2px" }}>
+                  {activeCategory.mom_growth_pct == null
+                    ? "not enough data"
+                    : `${activeCategory.mom_growth_pct >= 0 ? "+" : ""}${activeCategory.mom_growth_pct.toFixed(1)}%`}
                 </span>
               </div>
             </div>

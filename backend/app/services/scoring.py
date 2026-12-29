@@ -295,7 +295,7 @@ def compute_sustainability_score(df: list[dict], age_days: int) -> dict:
 
 # ─── Category growth model ───────────────────────────────────────────────────
 
-def compute_category_growth(days: int = 7) -> list[dict]:
+def compute_category_growth(days: int = 7, db=None) -> list[dict]:
     """
     Per-category aggregated metrics + composite TrendScore using:
       Star velocity 40% | Acceleration 20% | Contributor growth 20%
@@ -306,73 +306,123 @@ def compute_category_growth(days: int = 7) -> list[dict]:
     from sqlalchemy.orm import aliased
     import app.database as _api_db
 
-    db = _api_db.SessionLocal()
+    owns_session = db is None
+    if owns_session:
+        db = _api_db.SessionLocal()
     try:
-        latest_dm_dt = db.query(func.max(DailyMetric.captured_at)).scalar()
+        dm_bounds = db.query(
+            func.min(DailyMetric.captured_at),
+            func.max(DailyMetric.captured_at),
+        ).first()
+        earliest_dm_dt, latest_dm_dt = dm_bounds if dm_bounds else (None, None)
+
+        # Pick the last COMPLETE snapshot date across ALL history (no 30-day limit or 60-day filter)
+        # so the rule holds even after 30+ consecutive partial days.
+        date_expr = func.date(DailyMetric.captured_at)
+        all_date_counts = (
+            db.query(
+                date_expr.label("d"),
+                func.count(func.distinct(DailyMetric.repo_id)).label("repo_cnt"),
+            )
+            .group_by(date_expr)
+            .order_by(date_expr.desc())
+            .all()
+        )
         today_ref = latest_dm_dt.date() if latest_dm_dt else _today()
-        fetch_days = max(days + 7, 35)
-        cutoff = datetime.combine(today_ref - timedelta(days=fetch_days), datetime.min.time())
+        if all_date_counts:
+            max_cnt = max(row.repo_cnt for row in all_date_counts)
+            min_complete_cnt = max(1, int(max_cnt * 0.5))
+            for row in all_date_counts:
+                if row.repo_cnt >= min_complete_cnt:
+                    d_val = row.d
+                    today_ref = date.fromisoformat(d_val) if isinstance(d_val, str) else d_val
+                    break
 
-        period_cutoff_dt = datetime.combine(today_ref - timedelta(days=days), datetime.max.time())
-        last_7_dt = datetime.combine(today_ref - timedelta(days=7), datetime.min.time())
-        prior_7_start_dt = datetime.combine(today_ref - timedelta(days=14), datetime.min.time())
-        prior_all_start_dt = datetime.combine(today_ref - timedelta(days=35), datetime.min.time())
+        data_days_available = (
+            max((today_ref - earliest_dm_dt.date()).days, 0)
+            if earliest_dm_dt
+            else 0
+        )
+        data_as_of = today_ref.isoformat()
 
-        # SQL aggregate subquery: collapses 35+ days of DailyMetric rows into 1 row per repo_id
-        agg_subq = (
+        window_days = max(int(days or 1), 1)
+        period_cutoff_dt = datetime.combine(today_ref - timedelta(days=window_days), datetime.min.time())
+        prior_period_start_dt = datetime.combine(today_ref - timedelta(days=window_days * 2), datetime.min.time())
+        # Cap how old a starting snapshot before the period can be (max 7 days before period_cutoff_dt).
+        max_prior_start_dt = period_cutoff_dt - timedelta(days=7)
+
+        # Exclude any partial trailing snapshots after today_ref from all calculations & totals.
+        complete_end_dt = datetime.combine(today_ref, datetime.max.time())
+
+        # Base set: ALL active repos with at least one DailyMetric row on or before today_ref.
+        base_subq = (
             db.query(
                 DailyMetric.repo_id.label("repo_id"),
-                func.min(DailyMetric.captured_at).label("min_cap"),
                 func.max(DailyMetric.captured_at).label("max_cap"),
-                func.coalesce(
-                    func.sum(case((DailyMetric.captured_at > period_cutoff_dt, DailyMetric.daily_star_delta), else_=0)),
-                    0,
-                ).label("period_star_delta"),
-                func.coalesce(
-                    func.sum(case((DailyMetric.captured_at > period_cutoff_dt, DailyMetric.daily_pr_delta), else_=0)),
-                    0,
-                ).label("period_pr_delta"),
-                func.coalesce(
-                    func.sum(case((DailyMetric.captured_at >= last_7_dt, DailyMetric.daily_star_delta), else_=0)),
-                    0,
-                ).label("last7_star_delta"),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (and_(DailyMetric.captured_at >= prior_7_start_dt, DailyMetric.captured_at < last_7_dt), DailyMetric.daily_star_delta),
-                            else_=0,
-                        )
-                    ),
-                    0,
-                ).label("prior7_star_delta"),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (and_(DailyMetric.captured_at >= prior_all_start_dt, DailyMetric.captured_at < last_7_dt), DailyMetric.daily_star_delta),
-                            else_=0,
-                        )
-                    ),
-                    0,
-                ).label("prior_all_star_delta"),
+                func.max(case((DailyMetric.stars > 0, DailyMetric.stars), else_=0)).label("last_good_stars"),
+                func.max(case((DailyMetric.merged_prs > 0, DailyMetric.merged_prs), else_=0)).label("last_good_merged_prs"),
             )
-            .filter(DailyMetric.captured_at >= cutoff)
+            .filter(DailyMetric.captured_at <= complete_end_dt)
+            .group_by(DailyMetric.repo_id)
+            .subquery()
+        )
+
+        # Period-window aggregates (computed over the selected window_days up to today_ref).
+        win_subq = (
+            db.query(
+                DailyMetric.repo_id.label("repo_id"),
+                func.min(case((DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.captured_at), else_=None)).label("win_min_cap"),
+                func.max(case((DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.captured_at), else_=None)).label("win_max_cap"),
+                func.min(case((and_(DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.stars > 0), DailyMetric.captured_at), else_=None)).label("win_first_good_star_cap"),
+                func.max(case((and_(DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.stars > 0), DailyMetric.captured_at), else_=None)).label("win_last_good_star_cap"),
+                func.max(case((and_(DailyMetric.captured_at >= max_prior_start_dt, DailyMetric.captured_at < period_cutoff_dt, DailyMetric.stars > 0), DailyMetric.captured_at), else_=None)).label("prior_last_good_star_cap"),
+                func.max(case((and_(DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.merged_prs > 0), DailyMetric.merged_prs), else_=0)).label("win_max_good_pr"),
+                func.min(case((and_(DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.merged_prs > 0), DailyMetric.merged_prs), else_=None)).label("win_min_good_pr"),
+                func.max(case((and_(DailyMetric.captured_at < period_cutoff_dt, DailyMetric.merged_prs > 0), DailyMetric.merged_prs), else_=0)).label("prior_max_good_pr"),
+                func.min(case((and_(DailyMetric.captured_at >= prior_period_start_dt, DailyMetric.captured_at < period_cutoff_dt), DailyMetric.captured_at), else_=None)).label("prior_win_min_cap"),
+                func.max(case((and_(DailyMetric.captured_at >= prior_period_start_dt, DailyMetric.captured_at < period_cutoff_dt), DailyMetric.captured_at), else_=None)).label("prior_win_max_cap"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (and_(DailyMetric.captured_at >= prior_period_start_dt, DailyMetric.captured_at < period_cutoff_dt), DailyMetric.daily_star_delta),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("prior_period_star_delta"),
+            )
+            .filter(DailyMetric.captured_at <= complete_end_dt)
             .group_by(DailyMetric.repo_id)
             .subquery()
         )
 
         latest_dm = aliased(DailyMetric)
         earliest_dm = aliased(DailyMetric)
+        win_first_star_dm = aliased(DailyMetric)
+        win_last_star_dm = aliased(DailyMetric)
+        prior_last_star_dm = aliased(DailyMetric)
 
         repo_rows = (
             db.query(
                 Repository.id.label("repo_id"),
                 Repository.category,
                 Repository.categories,
-                agg_subq.c.period_star_delta,
-                agg_subq.c.period_pr_delta,
-                agg_subq.c.last7_star_delta,
-                agg_subq.c.prior7_star_delta,
-                agg_subq.c.prior_all_star_delta,
+                base_subq.c.last_good_stars,
+                base_subq.c.last_good_merged_prs,
+                win_subq.c.win_min_cap,
+                win_subq.c.win_max_cap,
+                win_subq.c.win_first_good_star_cap,
+                win_subq.c.win_last_good_star_cap,
+                win_subq.c.prior_last_good_star_cap,
+                win_subq.c.win_max_good_pr,
+                win_subq.c.win_min_good_pr,
+                win_subq.c.prior_max_good_pr,
+                win_subq.c.prior_win_min_cap,
+                win_subq.c.prior_win_max_cap,
+                win_subq.c.prior_period_star_delta,
+                win_first_star_dm.stars.label("win_first_good_stars"),
+                win_last_star_dm.stars.label("win_last_good_stars"),
+                prior_last_star_dm.stars.label("prior_last_good_stars"),
                 latest_dm.stars.label("latest_stars"),
                 latest_dm.contributors.label("latest_contributors"),
                 latest_dm.merged_prs.label("latest_merged_prs"),
@@ -385,22 +435,37 @@ def compute_category_growth(days: int = 7) -> list[dict]:
                 earliest_dm.open_issues.label("earliest_open_issues"),
                 earliest_dm.releases.label("earliest_releases"),
             )
-            .join(agg_subq, Repository.id == agg_subq.c.repo_id)
+            .join(base_subq, Repository.id == base_subq.c.repo_id)
+            .join(win_subq, Repository.id == win_subq.c.repo_id)
+            .filter(Repository.is_active == True)  # noqa: E712
             .join(
                 latest_dm,
-                and_(latest_dm.repo_id == agg_subq.c.repo_id, latest_dm.captured_at == agg_subq.c.max_cap),
+                and_(latest_dm.repo_id == base_subq.c.repo_id, latest_dm.captured_at == base_subq.c.max_cap),
             )
-            .join(
+            .outerjoin(
                 earliest_dm,
-                and_(earliest_dm.repo_id == agg_subq.c.repo_id, earliest_dm.captured_at == agg_subq.c.min_cap),
+                and_(earliest_dm.repo_id == win_subq.c.repo_id, earliest_dm.captured_at == win_subq.c.win_min_cap),
+            )
+            .outerjoin(
+                win_first_star_dm,
+                and_(win_first_star_dm.repo_id == win_subq.c.repo_id, win_first_star_dm.captured_at == win_subq.c.win_first_good_star_cap),
+            )
+            .outerjoin(
+                win_last_star_dm,
+                and_(win_last_star_dm.repo_id == win_subq.c.repo_id, win_last_star_dm.captured_at == win_subq.c.win_last_good_star_cap),
+            )
+            .outerjoin(
+                prior_last_star_dm,
+                and_(prior_last_star_dm.repo_id == win_subq.c.repo_id, prior_last_star_dm.captured_at == win_subq.c.prior_last_good_star_cap),
             )
             .all()
         )
     except Exception as e:
-        logger.error(f"SQLAlchemy category growth failed: {e}")
-        return []
+        logger.exception(f"SQLAlchemy category growth failed: {e}")
+        raise
     finally:
-        db.close()
+        if owns_session:
+            db.close()
 
     if not repo_rows:
         return []
@@ -412,35 +477,91 @@ def compute_category_growth(days: int = 7) -> list[dict]:
             continue
         seen_repos.add(r.repo_id)
         cats = r.categories if r.categories else [r.category]
-        for c in cats:
+        for c in dict.fromkeys(cats):
             category_buckets[c].append(r)
 
     raw_results = []
     for category, repos_list in category_buckets.items():
         repo_count = len(repos_list)
-        total_stars = sum(r.latest_stars or 0 for r in repos_list)
+        total_stars = sum(int(r.last_good_stars or r.latest_stars or 0) for r in repos_list)
         total_contributors = sum(r.latest_contributors or 0 for r in repos_list)
-        total_merged_prs = sum(r.latest_merged_prs or 0 for r in repos_list)
+        total_merged_prs = sum(int(r.last_good_merged_prs or r.latest_merged_prs or 0) for r in repos_list)
 
-        period_star_gain = sum(int(r.period_star_delta or 0) for r in repos_list)
-        if period_star_gain == 0:
-            period_star_gain = sum((r.latest_stars or 0) - (r.earliest_stars or 0) for r in repos_list)
+        # Stars: use prior good snapshot within 7d before period_cutoff_dt; if none/too old,
+        # fall back to first good snapshot inside the period. Require >= 1 day span per repo;
+        # sum per-repo weekly rates so one stale repo cannot stretch the whole category.
+        period_star_gain = 0
+        sum_weekly_rates = 0.0
+        included_repos = 0
+        excluded_repos = 0
+        for r in repos_list:
+            if r.win_last_good_stars is None or r.win_last_good_star_cap is None:
+                excluded_repos += 1
+                continue
+            if r.prior_last_good_stars is not None and r.prior_last_good_star_cap is not None:
+                start_stars = r.prior_last_good_stars
+                start_cap = r.prior_last_good_star_cap
+            elif r.win_first_good_stars is not None and r.win_first_good_star_cap is not None:
+                start_stars = r.win_first_good_stars
+                start_cap = r.win_first_good_star_cap
+            else:
+                excluded_repos += 1
+                continue
+            repo_span_days = (r.win_last_good_star_cap - start_cap).total_seconds() / 86400.0
+            if repo_span_days < 1.0:
+                excluded_repos += 1
+                continue
+            repo_gain = int(r.win_last_good_stars) - int(start_stars)
+            period_star_gain += repo_gain
+            sum_weekly_rates += (repo_gain / repo_span_days) * 7.0
+            included_repos += 1
 
-        star_velocity = float(sum(int(r.last7_star_delta or 0) for r in repos_list))
-        prior_velocity = float(sum(int(r.prior7_star_delta or 0) for r in repos_list))
-        acceleration = star_velocity - prior_velocity
+        star_velocity = float(period_star_gain)
+        weekly_velocity_rate = round(sum_weekly_rates, 1) if included_repos > 0 else None
+        prior_min_caps = [r.prior_win_min_cap for r in repos_list if r.prior_win_min_cap is not None]
+        prior_max_caps = [r.prior_win_max_cap for r in repos_list if r.prior_win_max_cap is not None]
+        prior_span_days = (
+            (max(prior_max_caps) - min(prior_min_caps)).total_seconds() / 86400.0
+            if (prior_min_caps and prior_max_caps)
+            else 0.0
+        )
+        prior_has_coverage = (prior_span_days >= (window_days * 0.5)) and (prior_span_days >= 1.0)
+        prior_velocity = float(sum(int(r.prior_period_star_delta or 0) for r in repos_list))
+        acceleration = (star_velocity - prior_velocity) if (prior_has_coverage and prior_velocity != 0) else 0.0
 
-        contributor_growth = sum((r.latest_contributors or 0) - (r.earliest_contributors or 0) for r in repos_list)
-        release_boost_count = sum(1 for r in repos_list if (r.latest_releases or 0) > (r.earliest_releases or 0))
+        contributor_growth = sum(
+            (r.latest_contributors or 0) - (r.earliest_contributors or 0)
+            for r in repos_list
+            if r.earliest_contributors is not None
+        )
+        release_boost_count = sum(
+            1 for r in repos_list
+            if r.earliest_releases is not None and (r.latest_releases or 0) > (r.earliest_releases or 0)
+        )
         release_boost = release_boost_count / max(repo_count, 1)
-        issue_activity = sum(abs((r.latest_open_issues or 0) - (r.earliest_open_issues or 0)) for r in repos_list)
+        issue_activity = sum(
+            abs((r.latest_open_issues or 0) - (r.earliest_open_issues or 0))
+            for r in repos_list
+            if r.earliest_open_issues is not None
+        )
 
-        prior_gain = float(sum(int(r.prior_all_star_delta or 0) for r in repos_list))
-        mom_growth = ((star_velocity - prior_gain) / max(abs(prior_gain), 1)) * 100
+        mom_growth = (
+            round(((star_velocity - prior_velocity) / abs(prior_velocity)) * 100, 2)
+            if (prior_has_coverage and prior_velocity != 0)
+            else None
+        )
 
-        period_pr_gain = sum(int(r.period_pr_delta or 0) for r in repos_list)
-        if period_pr_gain == 0:
-            period_pr_gain = sum(max(0, (r.latest_merged_prs or 0) - (r.earliest_merged_prs or 0)) for r in repos_list)
+        # PRs: count only increases above the highest earlier good value.
+        period_pr_gain = 0
+        for r in repos_list:
+            w_max = int(r.win_max_good_pr or 0)
+            p_max = int(r.prior_max_good_pr or 0)
+            if w_max <= 0:
+                continue
+            if p_max > 0:
+                period_pr_gain += max(0, w_max - p_max)
+            elif r.win_min_good_pr is not None:
+                period_pr_gain += max(0, w_max - int(r.win_min_good_pr))
 
         avg_open_prs = sum(r.latest_open_prs or 0 for r in repos_list) / max(repo_count, 1)
 
@@ -449,13 +570,15 @@ def compute_category_growth(days: int = 7) -> list[dict]:
             "total_stars":        total_stars,
             "total_contributors": total_contributors,
             "total_merged_prs":   total_merged_prs,
-            "weekly_velocity":    round(star_velocity, 1),
-            "mom_growth_pct":     round(mom_growth, 2),
+            "weekly_velocity":    weekly_velocity_rate,
+            "mom_growth_pct":     mom_growth,
             "repo_count":         repo_count,
             "period_star_gain":   period_star_gain,
             "period_pr_gain":     period_pr_gain,
             "avg_open_prs":       round(avg_open_prs, 1),
-            "_vel":   star_velocity,
+            "data_as_of":         data_as_of,
+            "data_days_available": data_days_available,
+            "_vel":   weekly_velocity_rate if weekly_velocity_rate is not None else 0.0,
             "_accel": acceleration,
             "_cont":  contributor_growth,
             "_rel":   release_boost,
@@ -750,11 +873,12 @@ def _write_category_metrics_cache(db, days: int = 7) -> int:
     Computes category growth metrics for `days` and upserts rows into
     `category_metrics_daily`.
     """
-    latest_dm = db.query(func.max(DailyMetric.captured_at)).scalar()
-    today = latest_dm.date() if latest_dm else _today()
-    rows = compute_category_growth(days=days)
+    rows = compute_category_growth(days=days, db=db)
     if not rows:
         return 0
+    # Stamp cache rows with the last COMPLETE snapshot date returned by compute_category_growth.
+    data_as_of_str = rows[0].get("data_as_of")
+    today = date.fromisoformat(data_as_of_str) if data_as_of_str else _today()
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     written = 0
@@ -772,8 +896,8 @@ def _write_category_metrics_cache(db, days: int = 7) -> int:
             period_star_gain=r.get("period_star_gain", 0),
             period_pr_gain=r.get("period_pr_gain", 0),
             avg_open_prs=r.get("avg_open_prs", 0.0),
-            weekly_velocity=r.get("weekly_velocity", 0.0),
-            mom_growth_pct=r.get("mom_growth_pct", 0.0),
+            weekly_velocity=r.get("weekly_velocity"),
+            mom_growth_pct=r.get("mom_growth_pct"),
             trend_composite=r.get("trend_composite", 0.0),
             computed_at=now,
         )
@@ -1002,8 +1126,10 @@ def run_daily_scoring() -> dict:
             logger.warning(f"New breakout alert generation failed (non-fatal): {e}")
 
         try:
-            cats_written = _write_category_metrics_cache(db, days=7)
-            logger.info(f"Category cache refreshed: {cats_written} categories")
+            cats_written = 0
+            for period_days in (1, 7, 30, 90, 365, 1095, 1825):
+                cats_written += _write_category_metrics_cache(db, days=period_days)
+            logger.info(f"Category cache refreshed across all periods: {cats_written} rows")
         except Exception as e:
             logger.warning(f"Category cache write failed (non-fatal): {e}")
             cats_written = 0

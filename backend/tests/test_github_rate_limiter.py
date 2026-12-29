@@ -297,7 +297,7 @@ def test_dashboard_leaderboard_3_queries_under_2_to_3s_latency_while_pipeline_bu
     active_prefix = FastAPICache.get_prefix()
     expected_key = f"{active_prefix}:dashboard:leaderboard:7d:all:devtools:10"
 
-    scale = 0.05  # 1 simulated second -> 0.05 real seconds
+    scale = 0.2  # 1 simulated second -> 0.2 real seconds (600ms margin vs CI jitter)
     min_interval = 3.0 * scale
     http_latency = 2.5 * scale
     limiter = github_search.AsyncRateLimiter(rate_limit=1, period=min_interval)
