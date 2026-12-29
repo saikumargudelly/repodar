@@ -69,6 +69,7 @@ def patch_session(engine, monkeypatch):
     TestSession = sessionmaker(bind=engine)
 
     monkeypatch.setattr(db_module, "SessionLocal", TestSession)
+    monkeypatch.setattr(db_module, "PipelineSessionLocal", TestSession)
     monkeypatch.setattr(ingestion_module, "SessionLocal", TestSession)
     return TestSession   # tests call patch_session() to get a fresh session
 

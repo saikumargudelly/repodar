@@ -66,7 +66,7 @@ async def run_commit_activity_pipeline(top_n: int = 100) -> dict:
     Updates Repository.commit_activity_json and commit_activity_updated_at.
     Skips repositories updated in the last 20 hours.
     """
-    from app.database import SessionLocal
+    from app.database import PipelineSessionLocal as SessionLocal
     from app.models import Repository, ComputedMetric
     from datetime import date as date_type
 

@@ -128,7 +128,7 @@ async def run_social_mentions_pipeline(top_n: int = 50) -> dict:
     Fetch social mentions for the top-N trending repos.
     Skips repos that were fetched within the last 24 hours.
     """
-    from app.database import SessionLocal
+    from app.database import PipelineSessionLocal as SessionLocal
     from app.models import Repository, ComputedMetric
     from app.models.social_mention import SocialMention
     from datetime import date

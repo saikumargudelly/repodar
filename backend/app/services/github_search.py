@@ -1384,7 +1384,7 @@ def normalize_search_result(repo: dict, rank: int, period: str) -> dict:
 
 
 def _get_rotational_topics_sync(vertical: str, batch_size: int = 8) -> list[str]:
-    from app.database import SessionLocal
+    from app.database import PipelineSessionLocal as SessionLocal
     db = SessionLocal()
     try:
         return get_rotational_topics(vertical, batch_size=batch_size, advance=True, db=db)

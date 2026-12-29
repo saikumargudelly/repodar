@@ -153,7 +153,7 @@ async def _run_pipeline_sync(force_discovery: bool = False, include_explanations
         # Phase 0: Deduplication
         try:
             from app.routers.admin import deduplicate_repositories_logic
-            from app.database import SessionLocal
+            from app.database import PipelineSessionLocal as SessionLocal
             def _run_heal():
                 db_heal = SessionLocal()
                 try:
@@ -289,7 +289,7 @@ async def _run_pipeline_sync(force_discovery: bool = False, include_explanations
 
         # Phase 10: Refresh materialized views concurrently on PostgreSQL
         def _refresh_views():
-            from app.database import SessionLocal
+            from app.database import PipelineSessionLocal as SessionLocal
             from sqlalchemy import text
             db_session = SessionLocal()
             try:

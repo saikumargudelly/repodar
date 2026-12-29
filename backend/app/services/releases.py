@@ -76,7 +76,7 @@ async def run_releases_pipeline(top_n: int = 100) -> dict:
     Replaces stored releases (delete + re-insert) to keep data current.
     Skips repos fetched within the last 20 hours.
     """
-    from app.database import SessionLocal
+    from app.database import PipelineSessionLocal as SessionLocal
     from app.models import Repository, ComputedMetric
     from app.models.repo_release import RepoRelease
     from datetime import date
