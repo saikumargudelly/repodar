@@ -611,7 +611,12 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
               justifyContent: "space-between",
               minWidth: 0
             }}>
-              <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>MOMENTUM</span>
+              <span
+                title="Sum of each included repo's weekly star gain rate (gain ÷ days between start and end snapshot × 7). Repos with less than 1 day of span are excluded."
+                style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.04em", color: "var(--text-muted)", cursor: "help" }}
+              >
+                COMBINED REPO PACE / WK
+              </span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "#ffffff", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
                 {activeProfile
                   ? (activeProfile.weekly_velocity == null ? "not enough data" : `+${formatNumber(activeProfile.weekly_velocity)}/wk`)

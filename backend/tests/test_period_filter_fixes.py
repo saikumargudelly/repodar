@@ -429,3 +429,78 @@ def test_cache_write_and_read_with_partial_latest_day():
     assert loaded[0].total_stars == 4000
     assert loaded[0].total_merged_prs == 200
     db.close()
+
+
+def test_one_stale_repo_does_not_skew_category_rate():
+    db = _make_session()
+    for rid in ("fresh", "stale"):
+        db.add(
+            Repository(
+                id=rid,
+                owner="acme",
+                name=rid,
+                category="AI / ML",
+                github_url=f"https://github.com/acme/{rid}",
+                is_active=True,
+            )
+        )
+    db.flush()
+
+    # Fresh repo: 2026-10-10 (1000) -> 2026-11-09 (1300) = +300 in 30d = 70.0/wk
+    db.add(DailyMetric(id="f1", repo_id="fresh", captured_at=datetime(2026, 10, 10, 0, 0, 0), stars=1000, merged_prs=10))
+    db.add(DailyMetric(id="f2", repo_id="fresh", captured_at=datetime(2026, 11, 9, 0, 0, 0), stars=1300, merged_prs=10))
+    # Stale repo: prior snapshot is 138 days old (2026-06-24, way beyond 7d limit) -> falls back to 2026-10-15..2026-11-09 (25d)
+    db.add(DailyMetric(id="s0", repo_id="stale", captured_at=datetime(2026, 6, 24, 0, 0, 0), stars=5000, merged_prs=10))
+    db.add(DailyMetric(id="s1", repo_id="stale", captured_at=datetime(2026, 10, 15, 0, 0, 0), stars=4750, merged_prs=10))
+    db.add(DailyMetric(id="s2", repo_id="stale", captured_at=datetime(2026, 11, 9, 0, 0, 0), stars=4750, merged_prs=10))
+    db.commit()
+
+    res = compute_category_growth(days=30, db=db)
+    # Stale repo gain is 0 (4750 - 4750), NOT -250 (4750 - 5000), and rate stays 70.0/wk!
+    assert res[0]["period_star_gain"] == 300
+    assert res[0]["weekly_velocity"] == 70.0
+    db.close()
+
+
+def test_last_complete_snapshot_holds_after_35_partial_days():
+    db = _make_session()
+    for i in range(4):
+        db.add(
+            Repository(
+                id=f"p35-{i}",
+                owner="acme",
+                name=f"p35-{i}",
+                category="AI / ML",
+                github_url=f"https://github.com/acme/p35-{i}",
+                is_active=True,
+            )
+        )
+    db.flush()
+
+    # Complete snapshot on 2026-11-01 (all 4 repos)
+    for i in range(4):
+        db.add(
+            DailyMetric(
+                id=f"p35-full-{i}",
+                repo_id=f"p35-{i}",
+                captured_at=datetime(2026, 11, 1, 12, 0, 0),
+                stars=1000,
+                merged_prs=20,
+            )
+        )
+    # 35 consecutive partial days (only 1 of 4 repos each day)
+    for d in range(1, 36):
+        db.add(
+            DailyMetric(
+                id=f"p35-part-{d}",
+                repo_id="p35-0",
+                captured_at=datetime(2026, 11, 1, 12, 0, 0) + timedelta(days=d),
+                stars=1000 + d,
+                merged_prs=20 + d,
+            )
+        )
+    db.commit()
+
+    res = compute_category_growth(days=7, db=db)
+    assert res[0]["data_as_of"] == "2026-11-01"
+    db.close()

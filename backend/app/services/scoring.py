@@ -316,24 +316,23 @@ def compute_category_growth(days: int = 7, db=None) -> list[dict]:
         ).first()
         earliest_dm_dt, latest_dm_dt = dm_bounds if dm_bounds else (None, None)
 
-        # Pick the last COMPLETE snapshot date, skipping partial trailing days
-        # (complete = at least 50% of the peak distinct-repo count across the latest 30 dates).
+        # Pick the last COMPLETE snapshot date across ALL history (no 30-day limit or 60-day filter)
+        # so the rule holds even after 30+ consecutive partial days.
         date_expr = func.date(DailyMetric.captured_at)
-        recent_date_counts = (
+        all_date_counts = (
             db.query(
                 date_expr.label("d"),
                 func.count(func.distinct(DailyMetric.repo_id)).label("repo_cnt"),
             )
             .group_by(date_expr)
             .order_by(date_expr.desc())
-            .limit(30)
             .all()
         )
         today_ref = latest_dm_dt.date() if latest_dm_dt else _today()
-        if recent_date_counts:
-            max_cnt = max(row.repo_cnt for row in recent_date_counts)
+        if all_date_counts:
+            max_cnt = max(row.repo_cnt for row in all_date_counts)
             min_complete_cnt = max(1, int(max_cnt * 0.5))
-            for row in recent_date_counts:
+            for row in all_date_counts:
                 if row.repo_cnt >= min_complete_cnt:
                     d_val = row.d
                     today_ref = date.fromisoformat(d_val) if isinstance(d_val, str) else d_val
@@ -349,6 +348,8 @@ def compute_category_growth(days: int = 7, db=None) -> list[dict]:
         window_days = max(int(days or 1), 1)
         period_cutoff_dt = datetime.combine(today_ref - timedelta(days=window_days), datetime.min.time())
         prior_period_start_dt = datetime.combine(today_ref - timedelta(days=window_days * 2), datetime.min.time())
+        # Cap how old a starting snapshot before the period can be (max 7 days before period_cutoff_dt).
+        max_prior_start_dt = period_cutoff_dt - timedelta(days=7)
 
         # Exclude any partial trailing snapshots after today_ref from all calculations & totals.
         complete_end_dt = datetime.combine(today_ref, datetime.max.time())
@@ -374,7 +375,7 @@ def compute_category_growth(days: int = 7, db=None) -> list[dict]:
                 func.max(case((DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.captured_at), else_=None)).label("win_max_cap"),
                 func.min(case((and_(DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.stars > 0), DailyMetric.captured_at), else_=None)).label("win_first_good_star_cap"),
                 func.max(case((and_(DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.stars > 0), DailyMetric.captured_at), else_=None)).label("win_last_good_star_cap"),
-                func.max(case((and_(DailyMetric.captured_at < period_cutoff_dt, DailyMetric.stars > 0), DailyMetric.captured_at), else_=None)).label("prior_last_good_star_cap"),
+                func.max(case((and_(DailyMetric.captured_at >= max_prior_start_dt, DailyMetric.captured_at < period_cutoff_dt, DailyMetric.stars > 0), DailyMetric.captured_at), else_=None)).label("prior_last_good_star_cap"),
                 func.max(case((and_(DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.merged_prs > 0), DailyMetric.merged_prs), else_=0)).label("win_max_good_pr"),
                 func.min(case((and_(DailyMetric.captured_at >= period_cutoff_dt, DailyMetric.merged_prs > 0), DailyMetric.merged_prs), else_=None)).label("win_min_good_pr"),
                 func.max(case((and_(DailyMetric.captured_at < period_cutoff_dt, DailyMetric.merged_prs > 0), DailyMetric.merged_prs), else_=0)).label("prior_max_good_pr"),
@@ -486,41 +487,37 @@ def compute_category_growth(days: int = 7, db=None) -> list[dict]:
         total_contributors = sum(r.latest_contributors or 0 for r in repos_list)
         total_merged_prs = sum(int(r.last_good_merged_prs or r.latest_merged_prs or 0) for r in repos_list)
 
-        # Stars: last good value in period minus last good value BEFORE period began
-        # (falling back to first good value inside period when no earlier one exists).
-        # Track the exact same start/end snapshot timestamps used for period_star_gain
-        # so weekly_velocity divides the gain by the true elapsed time it covers.
+        # Stars: use prior good snapshot within 7d before period_cutoff_dt; if none/too old,
+        # fall back to first good snapshot inside the period. Require >= 1 day span per repo;
+        # sum per-repo weekly rates so one stale repo cannot stretch the whole category.
         period_star_gain = 0
-        start_caps = []
-        end_caps = []
+        sum_weekly_rates = 0.0
+        included_repos = 0
+        excluded_repos = 0
         for r in repos_list:
-            if r.win_last_good_stars is None:
+            if r.win_last_good_stars is None or r.win_last_good_star_cap is None:
+                excluded_repos += 1
                 continue
-            if r.prior_last_good_stars is not None:
+            if r.prior_last_good_stars is not None and r.prior_last_good_star_cap is not None:
                 start_stars = r.prior_last_good_stars
                 start_cap = r.prior_last_good_star_cap
-            else:
+            elif r.win_first_good_stars is not None and r.win_first_good_star_cap is not None:
                 start_stars = r.win_first_good_stars
                 start_cap = r.win_first_good_star_cap
-            if start_stars is not None:
-                period_star_gain += int(r.win_last_good_stars) - int(start_stars)
-                if start_cap is not None:
-                    start_caps.append(start_cap)
-                if r.win_last_good_star_cap is not None:
-                    end_caps.append(r.win_last_good_star_cap)
+            else:
+                excluded_repos += 1
+                continue
+            repo_span_days = (r.win_last_good_star_cap - start_cap).total_seconds() / 86400.0
+            if repo_span_days < 1.0:
+                excluded_repos += 1
+                continue
+            repo_gain = int(r.win_last_good_stars) - int(start_stars)
+            period_star_gain += repo_gain
+            sum_weekly_rates += (repo_gain / repo_span_days) * 7.0
+            included_repos += 1
 
-        # Calculate weekly rate from the ACTUAL elapsed time between the exact start/end snapshots used.
-        actual_span_days = (
-            (max(end_caps) - min(start_caps)).total_seconds() / 86400.0
-            if (start_caps and end_caps)
-            else 0.0
-        )
         star_velocity = float(period_star_gain)
-        weekly_velocity_rate = (
-            round((star_velocity / actual_span_days) * 7.0, 1)
-            if actual_span_days >= 1.0
-            else None
-        )
+        weekly_velocity_rate = round(sum_weekly_rates, 1) if included_repos > 0 else None
         prior_min_caps = [r.prior_win_min_cap for r in repos_list if r.prior_win_min_cap is not None]
         prior_max_caps = [r.prior_win_max_cap for r in repos_list if r.prior_win_max_cap is not None]
         prior_span_days = (

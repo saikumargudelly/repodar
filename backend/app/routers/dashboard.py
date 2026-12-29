@@ -42,6 +42,8 @@ def clear_telemetry_caches() -> None:
     """Clear in-process telemetry metadata cache (called after pipeline sync)."""
     with _telemetry_meta_lock:
         _telemetry_meta_cache.clear()
+    with _last_complete_lock:
+        _last_complete_cache.clear()
 
 
 def _is_ephemeral_sqlite(db: Session) -> bool:
@@ -847,31 +849,49 @@ def _overview_cache_key_builder(
     return f"{namespace}:overview:{p}:{v}"
 
 
+_last_complete_lock = threading.Lock()
+_last_complete_cache: dict[int, tuple[float, Optional[date]]] = {}
+
+
 def _last_complete_snapshot_date(db: Session) -> Optional[date]:
     """
     Return the most recent DailyMetric date whose distinct repo count is at least
-    50% of the peak count across the latest 30 snapshot dates.
+    50% of the peak count across ALL snapshot dates (holds even after 30+ partial days).
+    Cached in-process for 60s on persistent databases.
     """
+    use_cache = not _is_ephemeral_sqlite(db)
+    cache_key = id(db.get_bind()) if use_cache else 0
+    if use_cache:
+        now_mono = _time.monotonic()
+        with _last_complete_lock:
+            cached = _last_complete_cache.get(cache_key)
+            if cached and (now_mono - cached[0]) < _TELEMETRY_META_TTL_S:
+                return cached[1]
+
     date_expr = func.date(DailyMetric.captured_at)
-    recent_date_counts = (
+    all_date_counts = (
         db.query(
             date_expr.label("d"),
             func.count(func.distinct(DailyMetric.repo_id)).label("repo_cnt"),
         )
         .group_by(date_expr)
         .order_by(date_expr.desc())
-        .limit(30)
         .all()
     )
-    if not recent_date_counts:
-        return None
-    max_cnt = max(row.repo_cnt for row in recent_date_counts)
-    min_complete_cnt = max(1, int(max_cnt * 0.5))
-    for row in recent_date_counts:
-        if row.repo_cnt >= min_complete_cnt:
-            d_val = row.d
-            return date.fromisoformat(d_val) if isinstance(d_val, str) else d_val
-    return None
+    result: Optional[date] = None
+    if all_date_counts:
+        max_cnt = max(row.repo_cnt for row in all_date_counts)
+        min_complete_cnt = max(1, int(max_cnt * 0.5))
+        for row in all_date_counts:
+            if row.repo_cnt >= min_complete_cnt:
+                d_val = row.d
+                result = date.fromisoformat(d_val) if isinstance(d_val, str) else d_val
+                break
+
+    if use_cache:
+        with _last_complete_lock:
+            _last_complete_cache[cache_key] = (_time.monotonic(), result)
+    return result
 
 
 def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[CategoryMetrics]:
