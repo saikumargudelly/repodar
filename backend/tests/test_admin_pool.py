@@ -31,6 +31,7 @@ def test_postgres_pool_and_timeout_defaults():
     code = """
 import json, os, sqlalchemy
 captured = []
+sqlalchemy.event.listens_for = lambda *a, **kw: (lambda fn: fn)
 sqlalchemy.create_engine = lambda url, **kw: captured.append(kw) or object()
 for k in ("DB_POOL_SIZE","DB_MAX_OVERFLOW","DB_POOL_TIMEOUT","DB_STATEMENT_TIMEOUT_MS","DB_LOCK_TIMEOUT_MS"):
     os.environ.pop(k, None)
@@ -60,6 +61,7 @@ def test_postgres_pool_and_timeout_env_overrides():
     code = """
 import json, os, sqlalchemy
 captured = []
+sqlalchemy.event.listens_for = lambda *a, **kw: (lambda fn: fn)
 sqlalchemy.create_engine = lambda url, **kw: captured.append(kw) or object()
 import app.database
 print(json.dumps(captured))
