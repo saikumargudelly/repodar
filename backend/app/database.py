@@ -137,10 +137,9 @@ def _check_pool_exhaustion(t_now):
     if pool_size <= 0:
         pool_size = getattr(pool, "_pool_size", 2)
         
-    checked_out = len(_active_connections)
-    
     longest_checkout = 0.0
     with _active_connections_lock:
+        checked_out = len(_active_connections)
         for conn_id, info in _active_connections.items():
             duration = t_now - info["checkout_time"]
             if duration > longest_checkout:
