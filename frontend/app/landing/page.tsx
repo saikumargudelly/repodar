@@ -863,7 +863,9 @@ export default function LandingPage() {
                   ))
                 ) : (
                   <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-                    Category growth metrics will appear after ingestion completes.
+                    {overview?.category_cache_status === "miss"
+                      ? "Category data is being prepared."
+                      : "Category growth metrics will appear after ingestion completes."}
                   </div>
                 )}
               </div>
