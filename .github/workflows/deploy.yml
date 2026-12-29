@@ -27,7 +27,7 @@ jobs:
       url: https://repodar-fastapi.duckdns.org
     steps:
       - name: Deploy and restart systemd service on OCI
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.5
         env:
           OCI_APP_DIR: ${{ secrets.OCI_APP_DIR }}
           SERVICE_NAME: ${{ vars.OCI_SERVICE_NAME || 'repodar-frontend' }}
