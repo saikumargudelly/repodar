@@ -1,5 +1,6 @@
 import os
 import asyncio
+import logging
 from datetime import datetime, date, timezone, timedelta
 from typing import Optional, List
 
@@ -17,6 +18,7 @@ from app.utils.rate_limit import get_client_ip
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/repos", tags=["Repositories"])
 limiter = Limiter(key_func=get_client_ip)
 

@@ -1,11 +1,15 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Optional, List
+from typing import Optional, List, TYPE_CHECKING
 
 from sqlalchemy import String, Integer, DateTime, Text, Boolean, Index
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 
 from app.database import Base
+
+if TYPE_CHECKING:
+    from app.models.computed_metrics import ComputedMetric
+    from app.models.daily_metrics import DailyMetric
 
 
 def _utcnow():

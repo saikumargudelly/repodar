@@ -1,11 +1,14 @@
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy import String, Integer, DateTime, ForeignKey, Index
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 
 from app.database import Base
+
+if TYPE_CHECKING:
+    from app.models.repository import Repository
 
 
 def _utcnow():
