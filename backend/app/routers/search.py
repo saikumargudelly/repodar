@@ -302,8 +302,13 @@ def _keyword_fallback_parse(query: str) -> dict:
 
 # ─── GitHub direct search ────────────────────────────────────────────────────
 
+_INTERACTIVE_SEARCH_DEADLINE_SECS = 4.0
+
+
 async def _search_github_api(filters: ParsedFilters) -> List[dict]:
     """Search GitHub REST API using the extracted filters; returns raw GitHub repo items."""
+    import time
+
     if not GITHUB_TOKEN:
         logger.warning("GITHUB_TOKEN not set — skipping GitHub API search")
         return []
@@ -326,17 +331,39 @@ async def _search_github_api(filters: ParsedFilters) -> List[dict]:
     sort_param = "updated" if filters.sort_by in ("star_velocity_7d", "acceleration") else "stars"
 
     logger.info(f"GitHub Search query: {q!r}")
+    deadline = time.monotonic() + _INTERACTIVE_SEARCH_DEADLINE_SECS
+    status: dict = {}
 
     try:
         async with aiohttp.ClientSession() as session:
-            items = await _do_github_search(session, q, sort=sort_param, per_page=50)
-            if not items and filters.keywords:
-                # Retry with a simpler query on failure
+            items = await _do_github_search(
+                session,
+                q,
+                sort=sort_param,
+                per_page=50,
+                deadline=deadline,
+                status=status,
+            )
+            if (
+                not items
+                and filters.keywords
+                and not status.get("rate_limited")
+                and not status.get("timed_out")
+                and time.monotonic() < deadline
+            ):
+                # Retry with a simpler query only on non-rate-limited empty responses
                 simple_q = " ".join(filters.keywords[:3])
                 if filters.language:
                     simple_q += f" language:{filters.language}"
                 simple_q += " stars:>50"
-                items = await _do_github_search(session, simple_q, sort="stars", per_page=50)
+                items = await _do_github_search(
+                    session,
+                    simple_q,
+                    sort="stars",
+                    per_page=50,
+                    deadline=deadline,
+                    status=status,
+                )
             return items
     except Exception as e:
         logger.error(f"GitHub Search failed: {e}")
@@ -348,20 +375,59 @@ async def _do_github_search(
     q: str,
     sort: str = "stars",
     per_page: int = 50,
+    deadline: Optional[float] = None,
+    status: Optional[dict] = None,
 ) -> List[dict]:
+    import time
+    from app.services import github_search
+
+    if deadline is None:
+        deadline = time.monotonic() + _INTERACTIVE_SEARCH_DEADLINE_SECS
+
     params = {"q": q, "sort": sort, "order": "desc", "per_page": per_page}
+    sem: Optional[asyncio.Semaphore] = None
     try:
+        # Strict acquisition order: interactive lane semaphore -> limiter slot -> HTTP
+        sem = await github_search._acquire_lane_semaphore(priority=True, deadline=deadline)
+        if sem is None:
+            if status is not None:
+                status["timed_out"] = True
+            logger.warning("GitHub Search interactive lane semaphore deadline exceeded")
+            return []
+
+        acquired = await github_search._SEARCH_LIMITER.acquire(priority=True, deadline=deadline)
+        if acquired is False:
+            if status is not None:
+                status["timed_out"] = True
+            logger.warning("GitHub Search limiter deadline exceeded; falling back to DB results")
+            return []
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            if status is not None:
+                status["timed_out"] = True
+            return []
+
         async with session.get(
             "https://api.github.com/search/repositories",
             headers=_GITHUB_HEADERS,
             params=params,
-            timeout=aiohttp.ClientTimeout(total=15),
+            timeout=aiohttp.ClientTimeout(total=min(15.0, remaining)),
         ) as resp:
+            github_search._SEARCH_LIMITER.observe_headers(resp.headers)
             if resp.status == 422:
                 logger.warning(f"GitHub Search 422 (bad query): {q!r}")
                 return []
-            if resp.status == 403:
-                logger.warning("GitHub Search 403 — rate limited")
+            if resp.status in (403, 429):
+                wait_time = github_search._compute_rate_limit_wait(resp.headers, attempt=0)
+                github_search._SEARCH_LIMITER.penalize(wait_time)
+                if status is not None:
+                    status["rate_limited"] = True
+                logger.warning(
+                    "GitHub Search %s — rate limited; cooling down %.1fs",
+                    resp.status,
+                    wait_time,
+                )
                 return []
             if resp.status != 200:
                 logger.warning(f"GitHub Search HTTP {resp.status}")
@@ -371,11 +437,16 @@ async def _do_github_search(
             logger.info(f"GitHub Search returned {len(items)} results for q={q!r}")
             return items
     except asyncio.TimeoutError:
+        if status is not None:
+            status["timed_out"] = True
         logger.warning("GitHub Search timed out")
         return []
     except Exception as e:
         logger.error(f"GitHub Search request error: {e}")
         return []
+    finally:
+        if sem is not None:
+            sem.release()
 
 
 def _normalize_github_item(item: dict) -> dict:

@@ -279,11 +279,11 @@ def test_github_search_403_respects_retry_after_and_ratelimit_reset():
     assert items_1 == [{"full_name": "a/b"}]
     assert sleep_calls_1 == [12.0]
 
-    # Case 2: X-RateLimit-Reset header (capped at 60s)
+    # Case 2: X-RateLimit-Reset header with primary quota exhausted (capped at 60s)
     sleep_calls_2 = []
     future_reset = str(int(time.time()) + 300)
     responses_2 = [
-        _FakeResp(403, {"X-RateLimit-Reset": future_reset}),
+        _FakeResp(403, {"X-RateLimit-Reset": future_reset, "X-RateLimit-Remaining": "0"}),
         _FakeResp(200, {}, {"items": [{"full_name": "c/d"}]}),
     ]
     sess_2 = MagicMock()

@@ -141,7 +141,7 @@ def _calc_age_days(created_at_str: str) -> int:
 
 def _get_discovery_cooldown_sync(now: datetime) -> tuple[bool, timedelta]:
     db = SessionLocal()
-    FULL_SEARCH_INTERVAL = timedelta(hours=4)
+    FULL_SEARCH_INTERVAL = timedelta(hours=3, minutes=45)
     try:
         system_repo = db.query(Repository).filter(Repository.id == "system:last_search_discovery").first()
         if not system_repo or not system_repo.last_seen_trending:

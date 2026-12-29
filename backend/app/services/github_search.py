@@ -546,6 +546,9 @@ async def search_top_repos(
     limit: int = 30,
     category_filter: Optional[str] = None,
     vertical: str = "ai_ml",
+    priority: bool = False,
+    deadline: Optional[float] = None,
+    status_tracker: Optional[dict] = None,
 ) -> list[dict]:
     """
     Return up to `limit` repos ranked by popularity for the given period.
@@ -573,7 +576,14 @@ async def search_top_repos(
         raw_results = await _fetch_trending(period, limit=limit)
         results = raw_results
     else:
-        results = await _fetch_search(period, limit=limit, topics=topics)
+        results = await _fetch_search(
+            period,
+            limit=limit,
+            topics=topics,
+            priority=priority,
+            deadline=deadline,
+            status_tracker=status_tracker,
+        )
 
     # If using Trending (which is broad), we filter results by the topics we generated
     if period in TRENDING_SINCE and vertical == "ai_ml" and category_filter:
@@ -699,42 +709,289 @@ def _parse_gain_int(text: str) -> int:
 
 
 # ─── GitHub Search API fallback (all non-trending paths) ─────────────────────
-# Semaphore caps concurrent search requests at 6 (was 8) for better controlled batching.
-_SEARCH_SEMAPHORE = asyncio.Semaphore(6)
-
 import time
 import random
+from collections import deque
+from dataclasses import dataclass, field
+
+
+class _LaneSemaphorePool:
+    """Per-event-loop lazy semaphore wrapper so isolated test loops never share stale waiters."""
+
+    def __init__(self, value: int):
+        self._value = value
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._sem: Optional[asyncio.Semaphore] = None
+
+    def get(self) -> asyncio.Semaphore:
+        loop = asyncio.get_running_loop()
+        if self._loop is not loop or self._sem is None:
+            self._loop = loop
+            self._sem = asyncio.Semaphore(self._value)
+        return self._sem
+
+
+# Isolated caller-lane semaphores (pipeline sockets cannot starve interactive callers;
+# total Search concurrency stays <= 3).
+_PIPELINE_SEARCH_SEMAPHORE = _LaneSemaphorePool(2)
+_INTERACTIVE_SEARCH_SEMAPHORE = _LaneSemaphorePool(1)
+_PIPELINE_REMAINING_FLOOR = 4
+_INTERACTIVE_REMAINING_FLOOR = 1
+
+
+async def _acquire_lane_semaphore(
+    priority: bool,
+    deadline: Optional[float] = None,
+) -> Optional[asyncio.Semaphore]:
+    """
+    Acquire the caller's lane semaphore *before* reserving a rate-limiter slot.
+    Returns the acquired semaphore, or None if `deadline` expired first.
+    """
+    sem = (_INTERACTIVE_SEARCH_SEMAPHORE if priority else _PIPELINE_SEARCH_SEMAPHORE).get()
+    if deadline is None:
+        await sem.acquire()
+        return sem
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return None
+    try:
+        await asyncio.wait_for(sem.acquire(), timeout=remaining)
+        return sem
+    except asyncio.TimeoutError:
+        return None
+
+
+def _get_header_ci(headers: Any, name: str) -> Optional[str]:
+    """Case-insensitive header lookup supporting both aiohttp CIMultiDict and plain dicts."""
+    if not headers:
+        return None
+    val = headers.get(name)
+    if val is not None:
+        return str(val)
+    target = name.lower()
+    for k, v in headers.items():
+        if str(k).lower() == target and v is not None:
+            return str(v)
+    return None
+
+
+def _compute_rate_limit_wait(headers: Any, attempt: int = 0) -> float:
+    """
+    Compute GitHub Search 403/429 backoff per official GitHub rate-limit rules:
+      1. `Retry-After` present -> honor it (`>= 1.0s`).
+      2. Primary quota exhausted (`X-RateLimit-Remaining == "0"` and future `X-RateLimit-Reset`)
+         -> wait until reset (`min(60.0, max(delta, 1.0))`).
+      3. Secondary rate limit without `Retry-After` -> wait `>= 60.0s` exponential backoff + jitter.
+    """
+    retry_after = _get_header_ci(headers, "retry-after")
+    if retry_after is not None:
+        try:
+            return max(float(retry_after), 1.0)
+        except ValueError:
+            pass
+
+    remaining_hdr = _get_header_ci(headers, "x-ratelimit-remaining")
+    reset_hdr = _get_header_ci(headers, "x-ratelimit-reset")
+    if remaining_hdr is not None and reset_hdr is not None:
+        try:
+            if int(remaining_hdr) == 0:
+                reset_delta = float(reset_hdr) - time.time()
+                if reset_delta > 0:
+                    return min(60.0, max(reset_delta, 1.0))
+        except ValueError:
+            pass
+
+    return min(180.0, 60.0 * (2 ** attempt)) + random.uniform(0.0, 1.0)
+
+
+@dataclass
+class _LimiterWaiter:
+    priority: bool
+    event: asyncio.Event = field(default_factory=asyncio.Event)
+    active: bool = True
+
 
 class AsyncRateLimiter:
-    """Token bucket rate limiter with adaptive refill based on time elapsed."""
-    def __init__(self, rate_limit: int, period: float):
-        self.rate_limit = rate_limit
-        self.period = period
-        self.tokens = float(rate_limit)
-        self.last_update = time.monotonic()
-        self.lock = asyncio.Lock()
+    """
+    Monotonic 1-slot-per-interval priority rate limiter with:
+      - `burst = 1` (strict `min_interval = period / rate_limit` spacing, zero cold burst)
+      - Head-only timed sleeps (non-head waiters park passively on their own `asyncio.Event`)
+      - Synchronous `finally` cleanup & next-head wakeup (cancellation/disconnect-safe)
+      - Post-sleep re-check of `cooldown_until`, split remaining-quota floors, and head status
+      - Zero slot consumption when a caller's `max_wait` / `deadline` expires
+    """
 
-    async def acquire(self, tokens: int = 1):
-        """Acquire tokens from the bucket, waiting if necessary."""
-        async with self.lock:
+    def __init__(self, rate_limit: int, period: float):
+        self.rate_limit = max(int(rate_limit), 1)
+        self.period = float(period)
+        self.min_interval = self.period / self.rate_limit
+        self.next_slot_at = 0.0
+        self.cooldown_until = 0.0
+        self.last_remaining: Optional[int] = None
+        self.last_reset_monotonic: float = 0.0
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._high_waiters: deque[_LimiterWaiter] = deque()
+        self._low_waiters: deque[_LimiterWaiter] = deque()
+
+    def _ensure_loop(self) -> None:
+        loop = asyncio.get_running_loop()
+        if self._loop is not loop:
+            self._loop = loop
+            self._high_waiters.clear()
+            self._low_waiters.clear()
+
+    def _current_head(self) -> Optional[_LimiterWaiter]:
+        while self._high_waiters and not self._high_waiters[0].active:
+            self._high_waiters.popleft()
+        if self._high_waiters:
+            return self._high_waiters[0]
+        while self._low_waiters and not self._low_waiters[0].active:
+            self._low_waiters.popleft()
+        if self._low_waiters:
+            return self._low_waiters[0]
+        return None
+
+    def _wake_head(self) -> None:
+        head = self._current_head()
+        if head is not None:
+            head.event.set()
+
+    def _remove_waiter(self, waiter: _LimiterWaiter) -> None:
+        waiter.active = False
+        q = self._high_waiters if waiter.priority else self._low_waiters
+        try:
+            q.remove(waiter)
+        except ValueError:
+            pass
+        self._wake_head()
+
+    def _effective_ready_at(self, now: float, priority: bool) -> float:
+        header_floor = 0.0
+        if self.last_remaining is not None and self.last_reset_monotonic > now:
+            threshold = _INTERACTIVE_REMAINING_FLOOR if priority else _PIPELINE_REMAINING_FLOOR
+            if self.last_remaining <= threshold:
+                header_floor = self.last_reset_monotonic
+        return max(self.cooldown_until, self.next_slot_at, header_floor)
+
+    def observe_headers(self, headers: Any) -> None:
+        """Update remaining-quota telemetry from any GitHub Search API response headers."""
+        now = time.monotonic()
+        rem_hdr = _get_header_ci(headers, "x-ratelimit-remaining")
+        reset_hdr = _get_header_ci(headers, "x-ratelimit-reset")
+        updated = False
+        if rem_hdr is not None:
+            try:
+                self.last_remaining = int(rem_hdr)
+                updated = True
+            except ValueError:
+                pass
+        if reset_hdr is not None:
+            try:
+                delta = float(reset_hdr) - time.time()
+                self.last_reset_monotonic = now + max(delta, 0.0)
+                updated = True
+            except ValueError:
+                pass
+        if updated and self.last_remaining == 0 and self.last_reset_monotonic > now:
+            self.cooldown_until = max(self.cooldown_until, self.last_reset_monotonic)
+            self.next_slot_at = max(self.next_slot_at, self.cooldown_until)
+            self._wake_head()
+
+    def penalize(self, wait_seconds: float) -> None:
+        """Extend the shared cooldown window and wake the head waiter to re-check immediately."""
+        now = time.monotonic()
+        target = now + max(float(wait_seconds), 0.0)
+        if target > self.cooldown_until:
+            self.cooldown_until = target
+            self.next_slot_at = max(self.next_slot_at, self.cooldown_until)
+            self._wake_head()
+
+    async def acquire(
+        self,
+        tokens: int = 1,
+        priority: bool = False,
+        max_wait: Optional[float] = None,
+        deadline: Optional[float] = None,
+    ) -> bool:
+        """
+        Wait until this caller is the highest-priority head waiter and `now >= ready_at`,
+        then claim exactly one monotonic interval slot. Returns `False` without consuming
+        a slot if `max_wait` / `deadline` expires first.
+        """
+        self._ensure_loop()
+        now = time.monotonic()
+        if deadline is None and max_wait is not None:
+            deadline = now + max_wait
+        if deadline is not None and now >= deadline:
+            return False
+
+        waiter = _LimiterWaiter(priority=priority)
+        prev_head = self._current_head()
+        target_queue = self._high_waiters if priority else self._low_waiters
+        target_queue.append(waiter)
+        # If an interactive waiter preempts a low-priority head, wake that head immediately.
+        if priority and prev_head is not None and not prev_head.priority:
+            prev_head.event.set()
+
+        try:
             while True:
                 now = time.monotonic()
-                elapsed = now - self.last_update
-                # Refill tokens: (rate_limit / period) tokens per second
-                self.tokens = min(self.rate_limit, self.tokens + elapsed * (self.rate_limit / self.period))
-                self.last_update = now
-                
-                if self.tokens >= tokens:
-                    self.tokens -= tokens
-                    return
-                
-                # Wait until enough tokens are available
-                deficit = tokens - self.tokens
-                wait_time = deficit / (self.rate_limit / self.period)
-                await asyncio.sleep(wait_time)
+                if deadline is not None and now >= deadline:
+                    return False
 
-# Global rate limiter: 30 Search API requests per 60s if authenticated, else 10 (safe buffer)
-_SEARCH_LIMITER = AsyncRateLimiter(30 if os.getenv("GITHUB_TOKEN") else 10, 60.0)
+                head = self._current_head()
+                if head is not waiter:
+                    # Non-head waiters park passively on their own Event (zero busy-looping).
+                    waiter.event.clear()
+                    if self._current_head() is waiter:
+                        continue
+                    if deadline is None:
+                        await waiter.event.wait()
+                    else:
+                        rem = deadline - time.monotonic()
+                        if rem <= 0:
+                            return False
+                        try:
+                            await asyncio.wait_for(waiter.event.wait(), timeout=rem)
+                        except asyncio.TimeoutError:
+                            return False
+                    continue
+
+                # Head waiter checks cooldown, split remaining-quota floor, and slot spacing.
+                ready_at = self._effective_ready_at(now, priority=priority)
+                if deadline is not None and ready_at > deadline:
+                    return False
+
+                if now >= ready_at:
+                    self.next_slot_at = now + (self.min_interval * max(tokens, 1))
+                    return True
+
+                waiter.event.clear()
+                # Re-check immediately after clearing in case penalize/preempt fired before clear.
+                now_after = time.monotonic()
+                if self._current_head() is not waiter:
+                    continue
+                ready_after = self._effective_ready_at(now_after, priority=priority)
+                if deadline is not None and ready_after > deadline:
+                    return False
+                if now_after >= ready_after:
+                    self.next_slot_at = now_after + (self.min_interval * max(tokens, 1))
+                    return True
+
+                sleep_for = ready_after - now_after
+                if deadline is not None:
+                    sleep_for = min(sleep_for, max(0.0, deadline - now_after))
+                try:
+                    await asyncio.wait_for(waiter.event.wait(), timeout=sleep_for)
+                except asyncio.TimeoutError:
+                    pass
+                # Always loop back to re-check cooldown_until, head status, and slot spacing.
+        finally:
+            self._remove_waiter(waiter)
+
+
+_DEFAULT_SEARCH_RPM = int(os.getenv("GITHUB_SEARCH_RPM", "20" if os.getenv("GITHUB_TOKEN") else "8"))
+_SEARCH_LIMITER = AsyncRateLimiter(_DEFAULT_SEARCH_RPM, 60.0)
 
 
 class GitHubSearchValidationError(Exception):
@@ -802,6 +1059,9 @@ async def _fetch_search(
     period: str,
     limit: int,
     topics: list[str] | None = None,
+    priority: bool = False,
+    deadline: Optional[float] = None,
+    status_tracker: Optional[dict] = None,
 ) -> list[dict]:
     """
     Find the most relevant repos for a period + topic set using coalesced
@@ -831,21 +1091,44 @@ async def _fetch_search(
     if not topic_groups:
         return []
 
+    if status_tracker is not None:
+        status_tracker.setdefault("total_batches", 0)
+        status_tracker.setdefault("completed_batches", 0)
+        status_tracker.setdefault("timed_out", False)
+        status_tracker.setdefault("rate_limited", False)
+        status_tracker.setdefault("errors", 0)
+        status_tracker["total_batches"] += len(topic_groups)
+
     async def _fetch_group(session: aiohttp.ClientSession, group: list[str]) -> list[dict]:
         coalesced_query = _build_coalesced_topic_query(group, qualifier_suffix)
+        group_status: dict = {}
         try:
-            return await _search_api(
+            items = await _search_api(
                 session,
                 coalesced_query,
                 sort="stars",
                 per_page=100,
                 raise_on_422=True,
+                priority=priority,
+                deadline=deadline,
+                status_tracker=group_status,
             )
+            if status_tracker is not None:
+                if group_status.get("succeeded"):
+                    status_tracker["completed_batches"] += 1
+                if group_status.get("timed_out"):
+                    status_tracker["timed_out"] = True
+                if group_status.get("rate_limited"):
+                    status_tracker["rate_limited"] = True
+                if group_status.get("error"):
+                    status_tracker["errors"] += 1
+            return items
         except GitHubSearchValidationError:
             logger.warning(
                 "Coalesced GitHub Search returned 422; falling back to single-topic queries for group=%s",
                 group,
             )
+            fb_statuses = [dict() for _ in group]
             fallback_batches = await asyncio.gather(*[
                 _search_api(
                     session,
@@ -853,9 +1136,21 @@ async def _fetch_search(
                     sort="stars",
                     per_page=100,
                     raise_on_422=False,
+                    priority=priority,
+                    deadline=deadline,
+                    status_tracker=fb_statuses[idx],
                 )
-                for slug in group
+                for idx, slug in enumerate(group)
             ], return_exceptions=True)
+            if status_tracker is not None:
+                if all(st.get("succeeded") for st in fb_statuses):
+                    status_tracker["completed_batches"] += 1
+                if any(st.get("timed_out") for st in fb_statuses):
+                    status_tracker["timed_out"] = True
+                if any(st.get("rate_limited") for st in fb_statuses):
+                    status_tracker["rate_limited"] = True
+                if any(st.get("error") for st in fb_statuses):
+                    status_tracker["errors"] += 1
             merged: list[dict] = []
             for fb in fallback_batches:
                 if isinstance(fb, list):
@@ -873,6 +1168,8 @@ async def _fetch_search(
     for batch in batches:
         if not isinstance(batch, list):
             logger.warning(f"_fetch_search batch error: {batch}")
+            if status_tracker is not None:
+                status_tracker["errors"] += 1
             continue
         for repo in batch:
             fn = repo.get("full_name", "")
@@ -895,83 +1192,139 @@ async def _search_api(
     sort: str = "stars",
     per_page: int = 100,  # Increased from 50 to 100
     raise_on_422: bool = False,
+    priority: bool = False,
+    deadline: Optional[float] = None,
+    status_tracker: Optional[dict] = None,
 ) -> list[dict]:
-    """Search GitHub repos with smart retries and exponential backoff + jitter."""
+    """
+    Search GitHub repos with strict acquisition order:
+      Lane Semaphore -> Rate Limiter Slot -> HTTP Request
+    and shared cooldown feedback (`observe_headers` + `penalize`).
+    """
     url = f"{REST_BASE}/search/repositories"
     params = {"q": query, "sort": sort, "order": "desc", "per_page": per_page}
-    
+
     max_retries = 3
     base_backoff = 1.5  # seconds
-    
+
     for attempt in range(max_retries):
+        sem: Optional[asyncio.Semaphore] = None
         try:
-            # Acquire rate limit token and semaphore
-            await _SEARCH_LIMITER.acquire()
-            async with _SEARCH_SEMAPHORE:
-                async with session.get(
-                    url, headers=API_HEADERS, params=params,
-                    timeout=aiohttp.ClientTimeout(total=15),
-                ) as resp:
-                    if resp.status in (403, 429):
-                        # Secondary rate limit (403) or primary rate limit (429):
-                        # Respect Retry-After or X-RateLimit-Reset (capped at 60s), with exponential backoff + jitter
-                        max_wait = 60.0
-                        exp_backoff = min(max_wait, (2.0 ** attempt) * base_backoff + random.uniform(0, 0.5))
-                        wait_time = exp_backoff
+            # 1. Acquire caller's lane semaphore FIRST so slow pipeline sockets never block
+            #    interactive callers and semaphore waits never bunch request starts.
+            sem = await _acquire_lane_semaphore(priority=priority, deadline=deadline)
+            if sem is None:
+                if status_tracker is not None:
+                    status_tracker["timed_out"] = True
+                return []
 
-                        retry_after = resp.headers.get("retry-after") or resp.headers.get("Retry-After")
-                        reset_hdr = resp.headers.get("x-ratelimit-reset") or resp.headers.get("X-RateLimit-Reset")
-                        if retry_after:
-                            try:
-                                wait_time = min(max_wait, max(float(retry_after), 0.0))
-                            except ValueError:
-                                pass
-                        elif reset_hdr:
-                            try:
-                                reset_delta = float(reset_hdr) - time.time()
-                                if reset_delta > 0:
-                                    wait_time = min(max_wait, reset_delta)
-                            except ValueError:
-                                pass
+            # 2. Acquire monotonic limiter slot AFTER holding a free socket.
+            acquired = await _SEARCH_LIMITER.acquire(priority=priority, deadline=deadline)
+            if acquired is False:
+                if status_tracker is not None:
+                    status_tracker["timed_out"] = True
+                return []
 
+            if deadline is not None:
+                req_timeout = deadline - time.monotonic()
+                if req_timeout <= 0:
+                    if status_tracker is not None:
+                        status_tracker["timed_out"] = True
+                    return []
+                timeout_secs = min(15.0, req_timeout)
+            else:
+                timeout_secs = 15.0
+
+            # 3. Execute HTTP request.
+            async with session.get(
+                url, headers=API_HEADERS, params=params,
+                timeout=aiohttp.ClientTimeout(total=timeout_secs),
+            ) as resp:
+                _SEARCH_LIMITER.observe_headers(resp.headers)
+
+                if resp.status in (403, 429):
+                    wait_time = _compute_rate_limit_wait(resp.headers, attempt=attempt)
+                    _SEARCH_LIMITER.penalize(wait_time)
+                    if status_tracker is not None:
+                        status_tracker["rate_limited"] = True
+
+                    # Interactive callers with a deadline must not sleep past their budget.
+                    if deadline is not None and (time.monotonic() + wait_time) >= deadline:
                         logger.warning(
-                            f"GitHub Search {resp.status} (rate limit) on '{query[:60]}'. "
-                            f"Retrying in {wait_time:.1f}s (attempt {attempt + 1}/{max_retries})."
+                            "GitHub Search %s (rate limit) on '%s' exceeds interactive deadline; aborting retry.",
+                            resp.status,
+                            query[:60],
                         )
-                        await asyncio.sleep(wait_time)
-                        continue
-                        
-                    if resp.status == 422:
-                        logger.debug(f"GitHub Search 422 (invalid query): {query[:80]}")
-                        if raise_on_422:
-                            raise GitHubSearchValidationError(f"GitHub Search 422 on query: {query[:120]}")
                         return []
-                        
-                    if resp.status != 200:
-                        logger.warning(f"GitHub Search HTTP {resp.status} for query '{query[:60]}'")
-                        return []
-                        
-                    payload = await resp.json()
-                    items = payload.get("items", [])
-                    if payload.get("incomplete_results") is True:
-                        logger.warning(
-                            "GitHub Search returned incomplete_results=True for query '%s' (items=%d, total_count=%s)",
-                            query[:80],
-                            len(items),
-                            payload.get("total_count"),
-                        )
-                    return items
+
+                    logger.warning(
+                        f"GitHub Search {resp.status} (rate limit) on '{query[:60]}'. "
+                        f"Retrying in {wait_time:.1f}s (attempt {attempt + 1}/{max_retries})."
+                    )
+                    # Release socket BEFORE sleeping so other lane work is never stalled.
+                    sem.release()
+                    sem = None
+                    await asyncio.sleep(wait_time)
+                    continue
+
+                if resp.status == 422:
+                    logger.debug(f"GitHub Search 422 (invalid query): {query[:80]}")
+                    if raise_on_422:
+                        raise GitHubSearchValidationError(f"GitHub Search 422 on query: {query[:120]}")
+                    if status_tracker is not None:
+                        status_tracker["error"] = True
+                    return []
+
+                if resp.status != 200:
+                    logger.warning(f"GitHub Search HTTP {resp.status} for query '{query[:60]}'")
+                    if status_tracker is not None:
+                        status_tracker["error"] = True
+                    return []
+
+                payload = await resp.json()
+                items = payload.get("items", [])
+                if payload.get("incomplete_results") is True:
+                    logger.warning(
+                        "GitHub Search returned incomplete_results=True for query '%s' (items=%d, total_count=%s)",
+                        query[:80],
+                        len(items),
+                        payload.get("total_count"),
+                    )
+                if status_tracker is not None:
+                    status_tracker["succeeded"] = True
+                return items
         except GitHubSearchValidationError:
             raise
         except asyncio.TimeoutError:
             logger.warning(f"GitHub Search timeout on query '{query[:60]}' (attempt {attempt + 1}/{max_retries})")
+            if status_tracker is not None:
+                status_tracker["timed_out"] = True
+            if deadline is not None and time.monotonic() >= deadline:
+                return []
             if attempt < max_retries - 1:
-                await asyncio.sleep(base_backoff ** attempt)
+                delay = base_backoff ** attempt
+                if deadline is not None and (time.monotonic() + delay) >= deadline:
+                    return []
+                if sem is not None:
+                    sem.release()
+                    sem = None
+                await asyncio.sleep(delay)
         except Exception as e:
             logger.error(f"GitHub Search error on query '{query[:60]}': {e}")
+            if status_tracker is not None:
+                status_tracker["error"] = True
             if attempt < max_retries - 1:
-                await asyncio.sleep(base_backoff ** attempt)
-    
+                delay = base_backoff ** attempt
+                if deadline is not None and (time.monotonic() + delay) >= deadline:
+                    return []
+                if sem is not None:
+                    sem.release()
+                    sem = None
+                await asyncio.sleep(delay)
+        finally:
+            if sem is not None:
+                sem.release()
+
     return []
 
 # ─── Normaliser ───────────────────────────────────────────────────────────────

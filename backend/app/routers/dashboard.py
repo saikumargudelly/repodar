@@ -1,4 +1,5 @@
 import json
+import logging
 import math
 import asyncio
 import threading
@@ -7,7 +8,7 @@ from enum import Enum
 from typing import Callable, List, Optional
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, String, case, select, text
 from pydantic import BaseModel, Field
@@ -31,6 +32,7 @@ from app.services.radar_constants import (
 
 
 
+logger = logging.getLogger(__name__)
 _TELEMETRY_META_TTL_S = 60.0
 _telemetry_meta_lock = threading.Lock()
 _telemetry_meta_cache: dict[int, tuple[float, date, Optional[datetime], Optional[str]]] = {}
@@ -2079,6 +2081,10 @@ class LeaderboardResponse(BaseModel):
     entries: List[LeaderboardEntry]
 
 
+_LEADERBOARD_CACHE_TTL_SECS = 180
+_LEADERBOARD_GITHUB_DEADLINE_SECS = 12.0
+
+
 def _leaderboard_cache_key_builder(
     func: Callable,
     namespace: str = "",
@@ -2098,7 +2104,6 @@ def _leaderboard_cache_key_builder(
 
 
 @router.get("/leaderboard", response_model=LeaderboardResponse)
-@cache(expire=180, namespace="dashboard", key_builder=_leaderboard_cache_key_builder)
 async def get_leaderboard(
     period: str = Query("7d", description="1d | 7d | 30d | 90d | 365d | 3y | 5y"),
     category: Optional[str] = Query(None, description="Filter by AI/ML sub-category"),
@@ -2106,13 +2111,22 @@ async def get_leaderboard(
     limit: int = Query(30, le=100),
     window: Optional[str] = Query(None, include_in_schema=False),
     db: Session = Depends(get_db),
+    request: Request = None,
+    response: Response = None,
 ):
     """
     Returns the top repos for the selected time window.
 
     Source: Repodar Database (ComputedMetric + DailyMetric history) with fallback
     to GitHub Search API if no tracked repositories match the filter criteria.
+
+    Uses the exact same `dashboard` namespace and `_leaderboard_cache_key_builder`
+    cache key as `@cache(expire=180)`, but only stores complete responses so
+    partial GitHub fallbacks or degraded DB fallbacks are never cached.
     """
+    import time
+    from fastapi_cache import FastAPICache
+
     if not isinstance(vertical, str):
         vertical = None
     if not isinstance(category, str):
@@ -2128,6 +2142,72 @@ async def get_leaderboard(
             limit = int(getattr(limit, "default", 30))
         except Exception:
             limit = 30
+
+    # Manual cache lookup preserving exact FastAPICache prefix/namespace/key format
+    cache_backend = None
+    cache_coder = None
+    cache_key = None
+    cache_status_header = "X-FastAPI-Cache"
+    skip_cache_read = False
+    try:
+        cache_backend = FastAPICache.get_backend()
+        cache_coder = FastAPICache.get_coder()
+        cache_status_header = FastAPICache.get_cache_status_header()
+        prefix = FastAPICache.get_prefix()
+        cache_key = _leaderboard_cache_key_builder(
+            get_leaderboard,
+            f"{prefix}:dashboard",
+            request=request,
+            response=response,
+            kwargs={
+                "period": period,
+                "category": category,
+                "vertical": vertical,
+                "limit": limit,
+                "window": window,
+            },
+        )
+        req_headers = getattr(request, "headers", None) or {}
+        skip_cache_read = req_headers.get("Cache-Control") == "no-cache"
+        if not skip_cache_read and cache_backend is not None and cache_coder is not None:
+            ttl, cached = await cache_backend.get_with_ttl(cache_key)
+            if cached is not None:
+                etag = f"W/{hash(cached)}"
+                if response is not None:
+                    response.headers.update({
+                        "Cache-Control": f"max-age={ttl}",
+                        "ETag": etag,
+                        cache_status_header: "HIT",
+                    })
+                if req_headers.get("if-none-match") == etag and response is not None:
+                    response.status_code = 304
+                    return response
+                return cache_coder.decode_as_type(cached, type_=LeaderboardResponse)
+    except Exception:
+        # Cache may be uninitialized in unit tests; proceed uncached.
+        cache_backend = None
+        cache_coder = None
+        cache_key = None
+
+    async def _store_if_complete(result: LeaderboardResponse, is_complete: bool) -> LeaderboardResponse:
+        if is_complete and cache_backend is not None and cache_coder is not None and cache_key:
+            try:
+                encoded = cache_coder.encode(result)
+                await cache_backend.set(cache_key, encoded, _LEADERBOARD_CACHE_TTL_SECS)
+                if response is not None:
+                    response.headers.update({
+                        "Cache-Control": f"max-age={_LEADERBOARD_CACHE_TTL_SECS}",
+                        "ETag": f"W/{hash(encoded)}",
+                        cache_status_header: "MISS",
+                    })
+            except Exception as cache_err:
+                logger.warning("Failed writing leaderboard cache key '%s': %s", cache_key, cache_err)
+        elif not is_complete and response is not None:
+            response.headers.update({
+                "Cache-Control": "no-store",
+                cache_status_header: "BYPASS",
+            })
+        return result
 
     days = PERIOD_DAYS.get(period, 7)
     scored_date, max_dm_dt, _ = await asyncio.to_thread(_fetch_telemetry_meta, db)
@@ -2194,65 +2274,9 @@ async def get_leaderboard(
             func.coalesce(cm_subq.c.trend_score, 0).desc(),
         )
 
-    if dialect_name == "postgresql":
-        top_subq = repo_q.limit(limit).subquery("lb_top")
-        dm_lat = (
-            select(
-                DailyMetric.stars.label("dm_stars"),
-                DailyMetric.forks.label("dm_forks"),
-                DailyMetric.open_issues.label("dm_open_issues"),
-            )
-            .where(DailyMetric.repo_id == top_subq.c.id)
-            .order_by(DailyMetric.captured_at.desc())
-            .limit(1)
-            .correlate(top_subq)
-            .lateral("dm_lat")
-        )
-        lb_q = select(
-            top_subq,
-            dm_lat.c.dm_stars,
-            dm_lat.c.dm_forks,
-            dm_lat.c.dm_open_issues,
-        ).select_from(top_subq.outerjoin(dm_lat, text("true")))
-        rows = await asyncio.to_thread(lambda: db.execute(lb_q).all())
-    else:
-        base_rows = await asyncio.to_thread(repo_q.limit(limit).all)
-        dm_map: dict[str, tuple[int, int, Optional[int]]] = {}
-        if base_rows:
-            repo_ids = [r[0] for r in base_rows]
-            rn = func.row_number().over(
-                partition_by=DailyMetric.repo_id,
-                order_by=DailyMetric.captured_at.desc(),
-            ).label("rn")
-            dm_q = db.query(
-                DailyMetric.repo_id.label("repo_id"),
-                DailyMetric.stars.label("stars"),
-                DailyMetric.forks.label("forks"),
-                DailyMetric.open_issues.label("open_issues"),
-                rn,
-            ).filter(DailyMetric.repo_id.in_(repo_ids))
-            if max_dm_dt is not None:
-                dm_q = dm_q.filter(DailyMetric.captured_at >= max_dm_dt - timedelta(days=max(days, 30)))
-            ranked_dm = dm_q.subquery()
-            dm_rows = await asyncio.to_thread(
-                lambda: db.query(
-                    ranked_dm.c.repo_id,
-                    ranked_dm.c.stars,
-                    ranked_dm.c.forks,
-                    ranked_dm.c.open_issues,
-                )
-                .filter(ranked_dm.c.rn == 1)
-                .all()
-            )
-            dm_map = {r[0]: (r[1], r[2], r[3]) for r in dm_rows}
-        rows = [
-            (*r, *dm_map.get(r[0], (None, None, None)))
-            for r in base_rows
-        ]
-
-    if rows:
-        entries: list[LeaderboardEntry] = []
-        for i, row in enumerate(rows):
+    def _build_db_entries(rows_list) -> list[LeaderboardEntry]:
+        built: list[LeaderboardEntry] = []
+        for i, row in enumerate(rows_list):
             (
                 _repo_id,
                 owner,
@@ -2303,7 +2327,7 @@ async def get_leaderboard(
             base_stars = max(1, curr_stars - gain) if (curr_stars - gain) > 0 else curr_stars
             pct = round((gain / base_stars) * 100, 2) if base_stars > 0 else 0.0
 
-            entries.append(LeaderboardEntry(
+            built.append(LeaderboardEntry(
                 rank=i + 1,
                 repo_id=f"{owner}/{name}",
                 owner=owner,
@@ -2325,39 +2349,165 @@ async def get_leaderboard(
                 topics=_parse_topics(topics_raw),
                 star_gain_label=gain_label,
             ))
+        return built
 
-        return LeaderboardResponse(
+    async def _execute_lb_query(q):
+        if dialect_name == "postgresql":
+            top_subq = q.limit(limit).subquery("lb_top")
+            dm_lat = (
+                select(
+                    DailyMetric.stars.label("dm_stars"),
+                    DailyMetric.forks.label("dm_forks"),
+                    DailyMetric.open_issues.label("dm_open_issues"),
+                )
+                .where(DailyMetric.repo_id == top_subq.c.id)
+                .order_by(DailyMetric.captured_at.desc())
+                .limit(1)
+                .correlate(top_subq)
+                .lateral("dm_lat")
+            )
+            lb_q = select(
+                top_subq,
+                dm_lat.c.dm_stars,
+                dm_lat.c.dm_forks,
+                dm_lat.c.dm_open_issues,
+            ).select_from(top_subq.outerjoin(dm_lat, text("true")))
+            return await asyncio.to_thread(lambda: db.execute(lb_q).all())
+        base_rows = await asyncio.to_thread(q.limit(limit).all)
+        dm_map: dict[str, tuple[int, int, Optional[int]]] = {}
+        if base_rows:
+            repo_ids = [r[0] for r in base_rows]
+            rn = func.row_number().over(
+                partition_by=DailyMetric.repo_id,
+                order_by=DailyMetric.captured_at.desc(),
+            ).label("rn")
+            dm_q = db.query(
+                DailyMetric.repo_id.label("repo_id"),
+                DailyMetric.stars.label("stars"),
+                DailyMetric.forks.label("forks"),
+                DailyMetric.open_issues.label("open_issues"),
+                rn,
+            ).filter(DailyMetric.repo_id.in_(repo_ids))
+            if max_dm_dt is not None:
+                dm_q = dm_q.filter(DailyMetric.captured_at >= max_dm_dt - timedelta(days=max(days, 30)))
+            ranked_dm = dm_q.subquery()
+            dm_rows = await asyncio.to_thread(
+                lambda: db.query(
+                    ranked_dm.c.repo_id,
+                    ranked_dm.c.stars,
+                    ranked_dm.c.forks,
+                    ranked_dm.c.open_issues,
+                )
+                .filter(ranked_dm.c.rn == 1)
+                .all()
+            )
+            dm_map = {r[0]: (r[1], r[2], r[3]) for r in dm_rows}
+        return [(*r, *dm_map.get(r[0], (None, None, None))) for r in base_rows]
+
+    rows = await _execute_lb_query(repo_q)
+
+    if rows:
+        result = LeaderboardResponse(
             period=period,
             period_days=days,
             as_of=scored_date.isoformat(),
             has_history=True,
             source="db",
-            entries=entries,
+            entries=_build_db_entries(rows),
         )
+        return await _store_if_complete(result, is_complete=True)
 
-    # Fallback to GitHub Search / Trending if DB has no matches
+    # Fallback to GitHub Search / Trending if DB has no matches (priority=True + E2E deadline)
     from app.services import github_search
 
-    raw_repos = await github_search.search_top_repos(period, limit=limit, category_filter=category, vertical=vertical)
+    gh_status: dict = {}
+    gh_deadline = time.monotonic() + _LEADERBOARD_GITHUB_DEADLINE_SECS
+    raw_repos = await github_search.search_top_repos(
+        period,
+        limit=limit,
+        category_filter=category,
+        vertical=vertical,
+        priority=True,
+        deadline=gh_deadline,
+        status_tracker=gh_status,
+    )
 
-    if not raw_repos:
-        raise HTTPException(
-            status_code=503,
-            detail="Upstream GitHub data is temporarily unavailable or rate-limited. Please retry shortly."
+    if raw_repos:
+        is_complete = (
+            (
+                gh_status.get("total_batches", 0) > 0
+                and gh_status.get("completed_batches", 0) == gh_status.get("total_batches", 0)
+                and not gh_status.get("timed_out")
+                and not gh_status.get("rate_limited")
+                and not gh_status.get("errors")
+            )
+            if gh_status
+            else True
         )
+        entries = [
+            LeaderboardEntry(**github_search.normalize_search_result(repo, rank=i + 1, period=period))
+            for i, repo in enumerate(raw_repos)
+        ]
+        result = LeaderboardResponse(
+            period=period,
+            period_days=days,
+            as_of=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            has_history=False,
+            source="github_search",
+            entries=entries,
+        )
+        return await _store_if_complete(result, is_complete=is_complete)
 
-    entries = [
-        LeaderboardEntry(**github_search.normalize_search_result(repo, rank=i + 1, period=period))
-        for i, repo in enumerate(raw_repos)
-    ]
+    # Degraded broadened local DB fallback if category sub-filter missed and GitHub timed out/rate-limited
+    if category and category.strip() and category != "All":
+        cat_clean = category.strip()
+        broadened_q = (
+            db.query(
+                Repository.id.label("id"),
+                Repository.owner.label("owner"),
+                Repository.name.label("name"),
+                Repository.category.label("category"),
+                Repository.categories.label("categories"),
+                Repository.github_url.label("github_url"),
+                Repository.primary_language.label("primary_language"),
+                Repository.age_days.label("age_days"),
+                Repository.stars_snapshot.label("stars_snapshot"),
+                Repository.description.label("description"),
+                Repository.topics.label("topics"),
+                cm_subq.c.trend_score.label("trend_score"),
+                cm_subq.c.acceleration.label("acceleration"),
+                cm_subq.c.star_velocity_7d.label("star_velocity_7d"),
+                cm_subq.c.star_velocity_30d.label("star_velocity_30d"),
+                cm_subq.c.sustainability_score.label("sustainability_score"),
+                cm_subq.c.sustainability_label.label("sustainability_label"),
+            )
+            .outerjoin(cm_subq, Repository.id == cm_subq.c.repo_id)
+            .filter(
+                Repository.is_active == True,  # noqa: E712
+                or_(
+                    Repository.topics.cast(String).ilike(f"%{cat_clean}%"),
+                    Repository.description.ilike(f"%{cat_clean}%"),
+                    Repository.name.ilike(f"%{cat_clean}%"),
+                ),
+            )
+            .order_by(Repository.stars_snapshot.desc())
+        )
+        broadened_rows = await _execute_lb_query(broadened_q)
+        if broadened_rows:
+            result = LeaderboardResponse(
+                period=period,
+                period_days=days,
+                as_of=scored_date.isoformat(),
+                has_history=True,
+                source="db",
+                entries=_build_db_entries(broadened_rows),
+            )
+            return await _store_if_complete(result, is_complete=False)
 
-    return LeaderboardResponse(
-        period=period,
-        period_days=days,
-        as_of=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-        has_history=False,
-        source="github_search",
-        entries=entries,
+    raise HTTPException(
+        status_code=503,
+        detail="Upstream GitHub data is temporarily unavailable or rate-limited. Please retry shortly.",
+        headers={"Retry-After": "15", "Cache-Control": "no-store"},
     )
 
 

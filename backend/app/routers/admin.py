@@ -6,6 +6,7 @@ Fail-secure: if ADMIN_SECRET_KEY is not configured, all admin routes return 503.
 
 import asyncio
 import os
+from typing import Optional
 import aiohttp
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Security, Request
 from fastapi.security import APIKeyHeader
@@ -59,6 +60,9 @@ class GitHubStatus(BaseModel):
     rate_limit_remaining: int
     rate_limit_reset: str
     rate_limit_limit: int
+    search_rate_limit_remaining: Optional[int] = None
+    search_rate_limit_limit: Optional[int] = None
+    search_rate_limit_reset: Optional[str] = None
     message: str
 
 
@@ -104,22 +108,41 @@ async def check_github_status():
                         message=f"HTTP {resp.status}: Token invalid or network error"
                     )
                 
-                core_limit = data.get("resources", {}).get("core", {})
+                resources = data.get("resources", {})
+                core_limit = resources.get("core", {})
                 remaining = core_limit.get("remaining", 0)
                 limit = core_limit.get("limit", 5000)
                 reset_ts = core_limit.get("reset", 0)
                 reset_dt = datetime.fromtimestamp(reset_ts, tz=timezone.utc).isoformat()
+
+                search_limit = resources.get("search", {})
+                search_remaining = search_limit.get("remaining")
+                search_cap = search_limit.get("limit")
+                search_reset_ts = search_limit.get("reset")
+                search_reset_dt = (
+                    datetime.fromtimestamp(search_reset_ts, tz=timezone.utc).isoformat()
+                    if search_reset_ts
+                    else None
+                )
+                search_summary = (
+                    f" | search={search_remaining}/{search_cap}"
+                    if search_remaining is not None and search_cap is not None
+                    else ""
+                )
                 
-                if remaining < 100:
-                    msg = f"⚠️  Low rate limit: {remaining}/{limit} remaining (resets at {reset_dt})"
+                if remaining < 100 or (search_remaining is not None and search_remaining <= 4):
+                    msg = f"⚠️  Low rate limit: core={remaining}/{limit}{search_summary} (resets at {reset_dt})"
                 else:
-                    msg = f"✓ Rate limit healthy: {remaining}/{limit} remaining"
+                    msg = f"✓ Rate limit healthy: core={remaining}/{limit}{search_summary}"
                 
                 return GitHubStatus(
                     token_valid=True,
                     rate_limit_remaining=remaining,
                     rate_limit_reset=reset_dt,
                     rate_limit_limit=limit,
+                    search_rate_limit_remaining=search_remaining,
+                    search_rate_limit_limit=search_cap,
+                    search_rate_limit_reset=search_reset_dt,
                     message=msg
                 )
     except Exception as e:
