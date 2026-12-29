@@ -579,38 +579,33 @@ async def trigger_deduplicate(db: Session = Depends(get_db)):
 
 
 @router.get("/status")
-def get_status():
+def get_status(db: Session = Depends(get_db)):
     """Pipeline health: repo count, latest ingestion date, latest scoring date."""
     from datetime import date as _date
-    from app.database import PipelineSessionLocal as SessionLocal
     from app.models import Repository, DailyMetric, ComputedMetric, TrendAlert
 
-    db = SessionLocal()
-    try:
-        today = _date.today()
-        total_repos = db.query(Repository).count()
-        active_repos = db.query(Repository).filter(Repository.is_active == True).count()  # noqa: E712
-        latest_metric = db.query(DailyMetric).order_by(DailyMetric.captured_at.desc()).first()
-        latest_score = db.query(ComputedMetric).order_by(ComputedMetric.date.desc()).first()
-        total_alerts = db.query(TrendAlert).count()
-        unread_alerts = db.query(TrendAlert).filter(TrendAlert.is_read == False).count()  # noqa: E712
-        scored_today = db.query(ComputedMetric).filter(
-            ComputedMetric.date == today
-        ).count()
+    today = _date.today()
+    total_repos = db.query(Repository).count()
+    active_repos = db.query(Repository).filter(Repository.is_active == True).count()  # noqa: E712
+    latest_metric = db.query(DailyMetric).order_by(DailyMetric.captured_at.desc()).first()
+    latest_score = db.query(ComputedMetric).order_by(ComputedMetric.date.desc()).first()
+    total_alerts = db.query(TrendAlert).count()
+    unread_alerts = db.query(TrendAlert).filter(TrendAlert.is_read == False).count()  # noqa: E712
+    scored_today = db.query(ComputedMetric).filter(
+        ComputedMetric.date == today
+    ).count()
 
-        return {
-            "total_repos": total_repos,
-            "active_repos": active_repos,
-            "latest_ingestion": latest_metric.captured_at.isoformat() if latest_metric else None,
-            "latest_scoring_date": str(latest_score.date) if latest_score else None,
-            "scored_today": scored_today,
-            "total_alerts": total_alerts,
-            "unread_alerts": unread_alerts,
-            "pipeline_ready": total_repos > 0 and latest_metric is not None,
-            "has_scored_data": latest_score is not None,
-        }
-    finally:
-        db.close()
+    return {
+        "total_repos": total_repos,
+        "active_repos": active_repos,
+        "latest_ingestion": latest_metric.captured_at.isoformat() if latest_metric else None,
+        "latest_scoring_date": str(latest_score.date) if latest_score else None,
+        "scored_today": scored_today,
+        "total_alerts": total_alerts,
+        "unread_alerts": unread_alerts,
+        "pipeline_ready": total_repos > 0 and latest_metric is not None,
+        "has_scored_data": latest_score is not None,
+    }
 
 
 @router.post("/run-all-sync")
