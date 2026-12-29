@@ -41,5 +41,5 @@ psutil==7.2.2
 slowapi>=0.1.9
 
 # Security — PyJWT is actively used for Clerk JWT verification (app/auth.py)
-pyjwt[crypto]>=2.12.0
+pyjwt[crypto]>=2.15.1
 tornado>=6.5.5
