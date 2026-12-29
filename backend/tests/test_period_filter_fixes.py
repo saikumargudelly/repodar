@@ -104,11 +104,19 @@ def test_seeded_periods_return_distinct_known_answers_and_short_history():
     # Consistent repo_count across ALL periods
     assert r1[0]["repo_count"] == r7[0]["repo_count"] == r30[0]["repo_count"] == r90[0]["repo_count"] == 1
 
-    # Loader path matches live path and preserves metadata
+    # Uncached period returns [] (no live full-history fallback on user request path)
+    assert _load_category_growth_metrics(db, period_days=30) == []
+
+    # After writing cache, loader path matches live path and preserves metadata
+    from app.services.scoring import _write_category_metrics_cache
+    _write_category_metrics_cache(db, days=30)
+    db.commit()
+
     loaded = _load_category_growth_metrics(db, period_days=30)
     assert len(loaded) == 1
     assert loaded[0].period_star_gain == r30[0]["period_star_gain"]
     assert loaded[0].data_days_available == 39
+    assert loaded[0].data_as_of == "2026-07-10"
     db.close()
 
 

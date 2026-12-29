@@ -17,7 +17,6 @@ from fastapi_cache.decorator import cache
 from app.database import get_db
 from app.models import Repository, DailyMetric, ComputedMetric, TrendAlert, CategoryMetricDaily, RepoRelease
 from app.routers.admin import require_admin_key
-from app.services.scoring import compute_category_growth
 from app.services.radar_constants import (
     DEFAULT_VELOCITY_FLOOR,
     EARLY_VELOCITY_FLOOR,
@@ -42,8 +41,6 @@ def clear_telemetry_caches() -> None:
     """Clear in-process telemetry metadata cache (called after pipeline sync)."""
     with _telemetry_meta_lock:
         _telemetry_meta_cache.clear()
-    with _last_complete_lock:
-        _last_complete_cache.clear()
 
 
 def _is_ephemeral_sqlite(db: Session) -> bool:
@@ -849,77 +846,33 @@ def _overview_cache_key_builder(
     return f"{namespace}:overview:{p}:{v}"
 
 
-_last_complete_lock = threading.Lock()
-_last_complete_cache: dict[int, tuple[float, Optional[date]]] = {}
-
-
-def _last_complete_snapshot_date(db: Session) -> Optional[date]:
-    """
-    Return the most recent DailyMetric date whose distinct repo count is at least
-    50% of the peak count across ALL snapshot dates (holds even after 30+ partial days).
-    Cached in-process for 60s on persistent databases.
-    """
-    use_cache = not _is_ephemeral_sqlite(db)
-    cache_key = id(db.get_bind()) if use_cache else 0
-    if use_cache:
-        now_mono = _time.monotonic()
-        with _last_complete_lock:
-            cached = _last_complete_cache.get(cache_key)
-            if cached and (now_mono - cached[0]) < _TELEMETRY_META_TTL_S:
-                return cached[1]
-
-    date_expr = func.date(DailyMetric.captured_at)
-    all_date_counts = (
-        db.query(
-            date_expr.label("d"),
-            func.count(func.distinct(DailyMetric.repo_id)).label("repo_cnt"),
-        )
-        .group_by(date_expr)
-        .order_by(date_expr.desc())
-        .all()
-    )
-    result: Optional[date] = None
-    if all_date_counts:
-        max_cnt = max(row.repo_cnt for row in all_date_counts)
-        min_complete_cnt = max(1, int(max_cnt * 0.5))
-        for row in all_date_counts:
-            if row.repo_cnt >= min_complete_cnt:
-                d_val = row.d
-                result = date.fromisoformat(d_val) if isinstance(d_val, str) else d_val
-                break
-
-    if use_cache:
-        with _last_complete_lock:
-            _last_complete_cache[cache_key] = (_time.monotonic(), result)
-    return result
-
-
 def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[CategoryMetrics]:
-    """Load pre-aggregated category growth from CategoryMetricDaily with live compute fallback."""
-    last_complete = _last_complete_snapshot_date(db)
-    recent_q = (
+    """Load pre-aggregated category growth from CategoryMetricDaily without full-history scans.
+
+    Selects the newest date for `period_days` meeting both completeness thresholds
+    (>= 50% of peak category count and >= 50% of peak repo_count sum across all
+    cached dates for that period). Returns [] on a cache miss so user requests
+    never scan full daily_metrics history.
+    """
+    all_dates = (
         db.query(
             CategoryMetricDaily.date,
             func.count(CategoryMetricDaily.category).label("cat_count"),
             func.coalesce(func.sum(CategoryMetricDaily.repo_count), 0).label("repo_sum"),
         )
         .filter(CategoryMetricDaily.period_days == period_days)
-    )
-    if last_complete is not None:
-        recent_q = recent_q.filter(CategoryMetricDaily.date <= last_complete)
-    recent_dates = (
-        recent_q
         .group_by(CategoryMetricDaily.date)
         .order_by(CategoryMetricDaily.date.desc())
-        .limit(7)
         .all()
     )
     selected_date = None
-    if recent_dates:
-        max_cats = max(row.cat_count for row in recent_dates)
+    if all_dates:
+        max_cats = max(row.cat_count for row in all_dates)
+        max_repos = max(row.repo_sum for row in all_dates)
         min_complete_cats = max(1, int(max_cats * 0.5))
-        for row in recent_dates:
-            if row.cat_count >= min_complete_cats:
+        min_complete_repos = max(1, int(max_repos * 0.5))
+        for row in all_dates:
+            if row.cat_count >= min_complete_cats and row.repo_sum >= min_complete_repos:
                 selected_date = row.date
                 break
 
@@ -932,10 +885,9 @@ def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[Cat
         )
     if cached:
         earliest_dm_dt = db.query(func.min(DailyMetric.captured_at)).scalar()
-        effective_date = last_complete if last_complete is not None else selected_date
-        data_as_of = effective_date.isoformat()
+        data_as_of = selected_date.isoformat()
         data_days_available = (
-            max((effective_date - earliest_dm_dt.date()).days, 0)
+            max((selected_date - earliest_dm_dt.date()).days, 0)
             if earliest_dm_dt
             else 0
         )
@@ -957,7 +909,12 @@ def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[Cat
             )
             for c in sorted(cached, key=lambda x: x.trend_composite, reverse=True)
         ]
-    return [CategoryMetrics(**c) for c in compute_category_growth(days=period_days, db=db)]
+
+    logger.warning(
+        "Category metrics cache miss for period_days=%s; returning empty list instead of running live full-history scan",
+        period_days,
+    )
+    return []
 
 
 @router.get("/overview", response_model=OverviewResponse)

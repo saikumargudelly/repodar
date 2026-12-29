@@ -134,7 +134,7 @@ def get_weekly_report(db: Session = Depends(get_db)):
     """
     from datetime import datetime, timezone
     from sqlalchemy import func
-    from app.services.scoring import compute_category_growth
+    from app.routers.dashboard import _load_category_growth_metrics
 
     today = date.today()
     latest_date = db.query(func.max(ComputedMetric.date)).scalar() or today
@@ -165,7 +165,7 @@ def get_weekly_report(db: Session = Depends(get_db)):
         ))
 
     # ── Section 2: Category Momentum ──
-    cat_data = compute_category_growth()
+    cat_data = [c.model_dump() for c in _load_category_growth_metrics(db, period_days=7)]
     category_momentum = []
     for c in cat_data:
         mg = c.get("mom_growth_pct")
@@ -273,12 +273,12 @@ def get_weekly_report(db: Session = Depends(get_db)):
 def get_monthly_report(db: Session = Depends(get_db)):
     """Macro monthly ecosystem analysis (v1 — structure with available data)."""
     from datetime import datetime, timezone
-    from app.services.scoring import compute_category_growth
+    from app.routers.dashboard import _load_category_growth_metrics
 
     today = date.today()
     month_label = today.strftime("%B %Y")
 
-    cat_data = compute_category_growth()
+    cat_data = [c.model_dump() for c in _load_category_growth_metrics(db, period_days=7)]
     category_dominance = sorted(cat_data, key=lambda x: x["total_stars"], reverse=True)
 
     top_cat = category_dominance[0]["category"] if category_dominance else "AI Infrastructure"

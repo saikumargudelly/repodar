@@ -63,25 +63,11 @@ def test_filters_max_date_by_requested_period_days(db_session):
     assert [c.category for c in res_30d] == ["cat_a"]
 
 
-def test_falls_back_to_live_compute_when_no_cached_rows(db_session):
-    fallback_row = {
-        "category": "live_cat",
-        "total_stars": 100,
-        "total_contributors": 5,
-        "total_merged_prs": 2,
-        "weekly_velocity": 1.0,
-        "mom_growth_pct": 0.0,
-        "repo_count": 1,
-        "period_star_gain": 10,
-        "period_pr_gain": 1,
-        "avg_open_prs": 0.5,
-        "trend_composite": 42.0,
-    }
-    with patch("app.routers.dashboard.compute_category_growth", return_value=[fallback_row]) as mock_compute:
+def test_returns_empty_without_live_compute_when_no_cached_rows(db_session):
+    with patch("app.services.scoring.compute_category_growth") as mock_compute:
         result = _load_category_growth_metrics(db_session, period_days=90)
-        mock_compute.assert_called_once_with(days=90, db=db_session)
-        assert len(result) == 1
-        assert result[0].category == "live_cat"
+        mock_compute.assert_not_called()
+        assert result == []
 
 
 def test_overview_cache_key_includes_period_and_vertical():
@@ -149,10 +135,76 @@ def test_cached_reads_ignore_rows_after_last_complete_snapshot(db_session):
         )
     )
 
-    _add_cat_row(db_session, complete_date, "complete_cat", period_days=7, trend=10.0)
-    _add_cat_row(db_session, partial_date, "future_partial_cat", period_days=7, trend=99.0)
+    for i in range(4):
+        _add_cat_row(db_session, complete_date, f"complete_cat_{i}", period_days=7, trend=10.0 + i, repo_count=5)
+    _add_cat_row(db_session, partial_date, "future_partial_cat", period_days=7, trend=99.0, repo_count=1)
     db_session.commit()
 
     result = _load_category_growth_metrics(db_session, period_days=7)
-    assert [c.category for c in result] == ["complete_cat"]
+    assert [c.category for c in result] == [f"complete_cat_{i}" for i in range(3, -1, -1)]
+
+
+def test_skips_partial_rows_after_last_complete_day_without_daily_metrics_scan(db_session):
+    """Cached reads must reject partial rows after the last complete day (low cat_count,
+    low repo_sum even with >=50% categories, and >7 consecutive partial days) without
+    scanning daily_metrics."""
+    complete_date = date(2026, 11, 9)
+    for i in range(28):
+        _add_cat_row(
+            db_session,
+            complete_date,
+            f"cat_{i:02d}",
+            period_days=7,
+            trend=float(i + 1),
+            repo_count=100,
+        )
+
+    # 8 consecutive sparse partial days (beyond the old .limit(7) window)
+    for offset in range(1, 9):
+        partial_day = complete_date + timedelta(days=offset)
+        for j in range(3):
+            _add_cat_row(
+                db_session,
+                partial_day,
+                f"cat_{j:02d}",
+                period_days=7,
+                trend=999.0,
+                repo_count=1,
+            )
+
+    # Partial day with >=50% of categories (20/28) but tiny repo_count sum (20 vs 2800)
+    many_cats_partial_day = date(2026, 12, 29)
+    for j in range(20):
+        _add_cat_row(
+            db_session,
+            many_cats_partial_day,
+            f"cat_{j:02d}",
+            period_days=7,
+            trend=888.0,
+            repo_count=1,
+        )
+    db_session.commit()
+
+    from sqlalchemy import event
+
+    executed_sql: list[str] = []
+
+    def _capture_sql(conn, cursor, statement, parameters, context, executemany):
+        executed_sql.append(statement.lower())
+
+    bind = db_session.get_bind()
+    event.listen(bind, "before_cursor_execute", _capture_sql)
+    try:
+        result = _load_category_growth_metrics(db_session, period_days=7)
+    finally:
+        event.remove(bind, "before_cursor_execute", _capture_sql)
+
+    assert len(result) == 28
+    assert all(c.data_as_of == "2026-11-09" for c in result)
+    assert result[0].category == "cat_27"
+    assert result[0].trend_composite == 28.0
+    assert not any(
+        "daily_metrics" in sql and "group by" in sql
+        for sql in executed_sql
+    ), f"Unexpected full-history daily_metrics GROUP BY scan: {executed_sql}"
 
