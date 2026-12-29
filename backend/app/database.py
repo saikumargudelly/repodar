@@ -40,6 +40,7 @@ if DATABASE_URL.startswith("sqlite"):
     # SQLite: Local development only
     connect_args = {"check_same_thread": False}
     engine = create_engine(DATABASE_URL, connect_args=connect_args, **engine_kwargs)
+    pipeline_engine = engine
     
     @event.listens_for(engine, "connect")
     def set_sqlite_pragma(dbapi_connection, connection_record):
@@ -60,15 +61,47 @@ if DATABASE_URL.startswith("sqlite"):
 elif DATABASE_URL.startswith("postgresql"):  # includes normalized postgres:// URLs
     # PostgreSQL: Production on Railway / Neon
     # Optimized connection pooling for background pipeline workloads
+    pool_size = int(os.getenv("DB_POOL_SIZE", "5"))
+    max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "5"))
+    pool_timeout = int(os.getenv("DB_POOL_TIMEOUT", "5"))
+    statement_timeout_ms = int(os.getenv("DB_STATEMENT_TIMEOUT_MS", "15000"))
+    lock_timeout_ms = int(os.getenv("DB_LOCK_TIMEOUT_MS", "5000"))
+    pg_connect_args = {"connect_timeout": 10, "keepalives": 1, "keepalives_idle": 30}
+    pg_options = []
+    if statement_timeout_ms > 0:
+        pg_options.append(f"-c statement_timeout={statement_timeout_ms}")
+    if lock_timeout_ms > 0:
+        pg_options.append(f"-c lock_timeout={lock_timeout_ms}")
+    if pg_options:
+        pg_connect_args["options"] = " ".join(pg_options)
+
     engine_kwargs.update({
-        "pool_size": int(os.getenv("DB_POOL_SIZE", "2")),           # Keep pool small to avoid Neon Max Connections errors under multi-worker setup
-        "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "2")),        # Overflow cap to handle minor spikes
+        "pool_size": pool_size,
+        "max_overflow": max_overflow,
         "pool_pre_ping": True,    # Test connections before using
         "pool_recycle": int(os.getenv("DB_POOL_RECYCLE", "1800")),     # Recycle connections every 30 minutes
-        "pool_timeout": int(os.getenv("DB_POOL_TIMEOUT", "15")),       # Timeout if no connection is available within 15 seconds
-        "connect_args": {"connect_timeout": 10, "keepalives": 1, "keepalives_idle": 30}
+        "pool_timeout": pool_timeout,
+        "connect_args": pg_connect_args,
     })
     engine = create_engine(DATABASE_URL, **engine_kwargs)
+
+    # Separate engine for long-running background pipeline, seed, cleanup & admin jobs
+    # (no short API statement_timeout / lock_timeout; persists across commits).
+    pipeline_engine_kwargs = {
+        "echo": False,
+        "pool_size": int(os.getenv("DB_PIPELINE_POOL_SIZE", "2")),
+        "max_overflow": int(os.getenv("DB_PIPELINE_MAX_OVERFLOW", "2")),
+        "pool_pre_ping": True,
+        "pool_recycle": int(os.getenv("DB_POOL_RECYCLE", "1800")),
+        "pool_timeout": int(os.getenv("DB_PIPELINE_POOL_TIMEOUT", "30")),
+        "connect_args": {
+            "connect_timeout": 10,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "options": "-c statement_timeout=0 -c lock_timeout=0",
+        },
+    }
+    pipeline_engine = create_engine(DATABASE_URL, **pipeline_engine_kwargs)
     
     # Set application name for monitoring and debugging
     @event.listens_for(engine, "connect")
@@ -83,6 +116,7 @@ elif DATABASE_URL.startswith("postgresql"):  # includes normalized postgres:// U
 else:
     # Fallback to sqlite if somehow it doesn't match above patterns
     engine = create_engine(DATABASE_URL, **engine_kwargs)
+    pipeline_engine = engine
 
 import time
 import threading
@@ -164,7 +198,46 @@ def receive_checkin(dbapi_connection, connection_record):
             )
     _check_pool_exhaustion(t_now)
 
+_SLOW_QUERY_MS = float(os.getenv("DB_SLOW_QUERY_MS", "500"))
+
+
+@event.listens_for(engine, "before_cursor_execute")
+def _before_cursor_execute(conn, cursor, statement, parameters, context, executemany):
+    conn.info.setdefault("_query_start_time", []).append(time.monotonic())
+
+
+@event.listens_for(engine, "after_cursor_execute")
+def _after_cursor_execute(conn, cursor, statement, parameters, context, executemany):
+    start_stack = conn.info.get("_query_start_time")
+    if not start_stack:
+        return
+    elapsed_ms = (time.monotonic() - start_stack.pop()) * 1000.0
+    if elapsed_ms >= _SLOW_QUERY_MS:
+        pool_logger.warning(
+            "[SLOW QUERY] %.1fms | %s",
+            elapsed_ms,
+            " ".join(statement.split())[:300],
+        )
+
+
+@event.listens_for(engine, "handle_error")
+def _handle_cursor_error(exception_context):
+    conn = exception_context.connection
+    elapsed_ms = None
+    if conn is not None:
+        start_stack = conn.info.get("_query_start_time")
+        if start_stack:
+            elapsed_ms = (time.monotonic() - start_stack.pop()) * 1000.0
+    stmt = " ".join((exception_context.statement or "").split())[:300]
+    err = exception_context.original_exception or exception_context.sqlalchemy_exception
+    if elapsed_ms is not None:
+        pool_logger.warning("[QUERY ERROR] %.1fms | %s | %s", elapsed_ms, type(err).__name__, stmt)
+    else:
+        pool_logger.warning("[QUERY ERROR] %s | %s", type(err).__name__, stmt)
+
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+PipelineSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=pipeline_engine)
 
 Base = declarative_base()
 
@@ -203,6 +276,9 @@ def ensure_db_schema_upgraded(db_engine):
     json_type = "JSONB" if is_postgres else "TEXT"
 
     with db_engine.begin() as conn:
+        if is_postgres:
+            conn.execute(text("SET LOCAL statement_timeout = 0"))
+            conn.execute(text("SET LOCAL lock_timeout = 0"))
         # 1. Upgrade research_sessions
         session_cols = {c["name"] for c in inspector.get_columns("research_sessions")}
         if "intent_profile" not in session_cols:
