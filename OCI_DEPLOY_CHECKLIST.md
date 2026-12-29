@@ -62,7 +62,7 @@ api.yourdomain.com {
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | Local OCI PostgreSQL connection string (`postgresql+psycopg2://...`) |
 | `CLERK_JWKS_URL` | Yes | `https://<your-clerk-domain>/.well-known/jwks.json` |
-| `ADMIN_SECRET_KEY` | Yes | Protects `/admin/*` endpoints and `.github/workflows/sync.yml` |
+| `ADMIN_SECRET_KEY` | Yes | Protects `/admin/*` endpoints (used by the external cron job) |
 | `FRONTEND_URL` | Yes | Production frontend URL (e.g. `https://repodar.vercel.app` or custom domain) |
 | `GITHUB_TOKEN` | Yes | GitHub PAT for repo ingestion & metrics |
 | `TRUSTED_PROXY_IPS` | Yes | Comma-separated proxy IPs (default `127.0.0.1,::1`) |
@@ -80,7 +80,7 @@ api.yourdomain.com {
 
 ---
 
-## 5. GitHub Actions Secrets (`.github/workflows/sync.yml`)
+## 5. External Cron Job Configuration
 
-- `OCI_BACKEND_URL`: `https://api.yourdomain.com`
-- `REPODAR_ADMIN_API_KEY`: matches `ADMIN_SECRET_KEY` on OCI
+Trigger `POST https://api.yourdomain.com/admin/run-all` on your schedule with header:
+- `X-Admin-Key`: matches `ADMIN_SECRET_KEY` on OCI

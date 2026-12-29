@@ -11,8 +11,8 @@ flowchart TB
         FE[Next.js 16 App Router + Clerk Middleware]
         OG["/api/og/* & /api/public-snapshot"]
     end
-    subgraph GitHub Actions
-        Cron["sync.yml (0 */2 * * *)"]
+    subgraph External Scheduler
+        Cron["External Cron Job"]
     end
     subgraph OCI Ubuntu VM
         RP[Nginx / Caddy TLS Reverse Proxy]
@@ -46,7 +46,7 @@ flowchart TB
 - `run_pipeline.py` executes `_run_pipeline_sync` as a standalone OS process guarded by `fcntl.flock(LOCK_EX | LOCK_NB)` on `/tmp/repodar_pipeline.lock`.
 - `GET/POST /admin/run-all-stream` (`backend/app/routers/admin.py`) spawns `run_pipeline.py` via `asyncio.create_subprocess_exec`, streaming stdout over SSE (`text/event-stream`) or detaching in the background when `stream=False`.
 - `POST /admin/run-all` and `POST /admin/run-all-sync` run `_run_pipeline_sync` in-process guarded by `pipeline_lock` (`asyncio.Lock`) and `ThreadPoolExecutor(max_workers=3)` (`backend/app/utils/executor.py`).
-- `ENABLE_IN_APP_SCHEDULER` defaults to `false`; production scheduling is handled by `.github/workflows/sync.yml` every 2 hours (`0 */2 * * *`).
+- `ENABLE_IN_APP_SCHEDULER` defaults to `false`; production scheduling is handled by an external cron job hitting `POST /admin/run-all`.
 
 ### 2.2 Canonical 12-Phase Pipeline (`_run_pipeline_sync` in `backend/app/main.py`)
 1. **Phase 0 — Deduplication:** Case-insensitive slug merge (`deduplicate_repositories_logic`).
@@ -109,7 +109,7 @@ flowchart TB
 
 ### Known Tech Debt
 - Unmounted model groups (`research_*` tables in `backend/app/models/research.py` and `a2a_*` tables in `backend/app/models/a2a_service.py`) remain in `Base.metadata` without active routers in `main.py`.
-- `Makefile` still contains legacy `celery` targets (`worker`, `beat`, `flower`) despite `celery` being replaced by `run_pipeline.py` + GitHub Actions `sync.yml`.
+- `Makefile` still contains legacy `celery` targets (`worker`, `beat`, `flower`) despite `celery` being replaced by `run_pipeline.py` + external cron scheduling.
 
 ### Operational Runbook
 - **Check service & cache health:** `GET /health` (returns `db`, `redis` backend class; HTTP 503 if DB fails).

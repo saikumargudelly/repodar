@@ -20,7 +20,7 @@ flowchart LR
     U[Browser / Client] -->|HTTPS| V[Vercel Next.js 16 Frontend]
     U -->|Clerk JWT| C[Clerk Auth / JWKS]
     V -->|REST / SSE| P[OCI Reverse Proxy]
-    GHA[GitHub Actions sync.yml] -->|X-Admin-Key /admin/run-all| P
+    CRON[External Cron Job] -->|X-Admin-Key /admin/run-all| P
     P -->|127.0.0.1:8000| API[FastAPI Single-Worker Uvicorn + jemalloc]
     API -->|Cache| R[(Redis 50 MiB allkeys-lru)]
     API -->|SQLAlchemy Pool| PG[(PostgreSQL + Materialized Views)]
@@ -42,7 +42,7 @@ flowchart LR
 | **Database & Cache** | PostgreSQL (production with GIN indexes & materialized views) / SQLite (local), Redis (`fastapi-cache2`, 50 MiB `allkeys-lru` with bounded in-memory fallback) |
 | **AI / LLM** | Multi-provider fallback chain (`groq`, `gemini`, `cerebras` via `LLM_PROVIDER_ORDER`) |
 | **Integrations** | GitHub GraphQL & REST APIs, Clerk JWKS (`RS256`), Resend (digest & alert emails), Cloudflare cache purge (optional) |
-| **Deployment** | Vercel (Frontend) · OCI Ubuntu VM behind Nginx/Caddy (Backend + PostgreSQL + Redis) · GitHub Actions (`sync.yml` every 2h) |
+| **Deployment** | Vercel (Frontend) · OCI Ubuntu VM behind Nginx/Caddy (Backend + PostgreSQL + Redis) · External cron job |
 
 ---
 
@@ -107,7 +107,7 @@ Open `http://localhost:3000`.
 | `ALLOWED_ORIGINS` | Comma-separated CORS origin allowlist |
 | `ALLOWED_ORIGIN_REGEX` | Regex for allowed CORS origins (default `https://repodar.*\.vercel\.app`) |
 | `TRUSTED_PROXY_IPS` | Comma-separated proxy IPs for `get_client_ip` (default `127.0.0.1,::1`) |
-| `ENABLE_IN_APP_SCHEDULER` | Enable in-process APScheduler (`false` by default; use `sync.yml` or `run_pipeline.py`) |
+| `ENABLE_IN_APP_SCHEDULER` | Enable in-process APScheduler (`false` by default; use an external cron job or `run_pipeline.py`) |
 | `RUN_SEED_ON_STARTUP` | Run `seed_repos()` during FastAPI lifespan startup (`false` by default) |
 | `APP_ENV` | `development` (enables `/docs`, `/redoc`) or `production` |
 | `LOG_LEVEL` | Logging verbosity (default `INFO`) |
@@ -154,7 +154,7 @@ cd backend
 .venv/bin/python run_pipeline.py --force-discovery
 ```
 
-In production, `.github/workflows/sync.yml` triggers `POST /admin/run-all` every 2 hours (`0 */2 * * *`) and polls `GET /admin/pipeline-status`. For streaming progress in an isolated subprocess, `POST /admin/run-all-stream` spawns `run_pipeline.py` over SSE.
+In production, an external cron job triggers `POST /admin/run-all` and polls `GET /admin/pipeline-status`. For streaming progress in an isolated subprocess, `POST /admin/run-all-stream` spawns `run_pipeline.py` over SSE.
 
 ---
 
