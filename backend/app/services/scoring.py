@@ -304,8 +304,9 @@ def compute_category_growth(days: int = 7) -> list[dict]:
     """
     from sqlalchemy import and_, case
     from sqlalchemy.orm import aliased
+    from app.database import SessionLocal as ApiSessionLocal
 
-    db = SessionLocal()
+    db = ApiSessionLocal()
     try:
         latest_dm_dt = db.query(func.max(DailyMetric.captured_at)).scalar()
         today_ref = latest_dm_dt.date() if latest_dm_dt else _today()
