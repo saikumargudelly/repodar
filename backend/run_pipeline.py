@@ -61,7 +61,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    lock_fd = open(LOCK_PATH, "w")
+    lock_fd = open(LOCK_PATH, "a+")
     try:
         fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -69,6 +69,8 @@ def main() -> int:
         lock_fd.close()
         return 1
 
+    lock_fd.seek(0)
+    lock_fd.truncate()
     lock_fd.write(str(os.getpid()))
     lock_fd.flush()
     try:
