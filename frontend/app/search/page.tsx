@@ -23,7 +23,7 @@ function SourceBadge({ source }: { source: "internal" | "github" }) {
         border: "1px solid #22c55e",
         borderRadius: "3px",
         fontFamily: "var(--font-mono)",
-        fontSize: "9px",
+        fontSize: "12px",
         color: "#22c55e",
         padding: "2px 6px",
         letterSpacing: "0.05em",
@@ -39,7 +39,7 @@ function SourceBadge({ source }: { source: "internal" | "github" }) {
       border: "1px solid var(--cyan)",
       borderRadius: "3px",
       fontFamily: "var(--font-mono)",
-      fontSize: "9px",
+      fontSize: "12px",
       color: "var(--cyan)",
       padding: "2px 6px",
       letterSpacing: "0.05em",
@@ -72,7 +72,7 @@ function FilterChips({ filters }: { filters: ParsedFilters }) {
           border: "1px solid var(--cyan)",
           borderRadius: "4px",
           fontFamily: "var(--font-mono)",
-          fontSize: "10px",
+          fontSize: "12px",
           color: "var(--cyan)",
           padding: "3px 10px",
           letterSpacing: "0.04em",
@@ -86,7 +86,7 @@ function FilterChips({ filters }: { filters: ParsedFilters }) {
           border: "1px solid var(--amber, #f59e0b)",
           borderRadius: "4px",
           fontFamily: "var(--font-mono)",
-          fontSize: "10px",
+          fontSize: "12px",
           color: "var(--amber, #f59e0b)",
           padding: "3px 10px",
           letterSpacing: "0.04em",
@@ -97,7 +97,7 @@ function FilterChips({ filters }: { filters: ParsedFilters }) {
       {filters.query_understood && (
         <span style={{
           fontFamily: "var(--font-mono)",
-          fontSize: "10px",
+          fontSize: "12px",
           color: "var(--text-muted)",
           alignSelf: "center",
           marginLeft: "4px",
@@ -112,7 +112,7 @@ function FilterChips({ filters }: { filters: ParsedFilters }) {
 function RepoRow({ repo, rank }: { repo: NLSearchRepo; rank: number }) {
   return (
     <tr className="tr-cyber" style={{ borderBottom: "1px solid var(--border)", cursor: "pointer" }}>
-      <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: "11px" }}>
+      <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: "12px" }}>
         {String(rank).padStart(2, "0")}
       </td>
       <td style={{ padding: "10px 16px", minWidth: 0 }}>
@@ -122,7 +122,7 @@ function RepoRow({ repo, rank }: { repo: NLSearchRepo; rank: number }) {
           {repo.owner}/{repo.name}
         </Link>
         {repo.description && (
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)",
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)",
             marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
             maxWidth: "300px" }}>
             {repo.description}
@@ -132,7 +132,7 @@ function RepoRow({ repo, rank }: { repo: NLSearchRepo; rank: number }) {
       <td style={{ padding: "10px 16px" }}>
         <SourceBadge source={repo.source} />
       </td>
-      <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)" }}>
+      <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)" }}>
         {repo.category}
       </td>
       <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--amber)" }}>
@@ -141,13 +141,13 @@ function RepoRow({ repo, rank }: { repo: NLSearchRepo; rank: number }) {
       <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)" }}>
         {repo.stars != null ? repo.stars.toLocaleString() : "—"}
       </td>
-      <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)" }}>
+      <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)" }}>
         {repo.primary_language ?? "—"}
       </td>
       <td style={{ padding: "10px 16px" }}>
         {repo.sustainability_label
           ? <StatusDot label={repo.sustainability_label} size="sm" />
-          : <span style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", fontSize: "10px" }}>—</span>}
+          : <span style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", fontSize: "12px" }}>—</span>}
       </td>
     </tr>
   );
@@ -245,7 +245,7 @@ export default function SearchPage() {
       {/* Example queries */}
       {!submittedQuery && (
         <div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)", marginBottom: "8px", letterSpacing: "0.06em" }}>
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px", letterSpacing: "0.06em" }}>
             // TRY THESE QUERIES
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
@@ -258,7 +258,7 @@ export default function SearchPage() {
                   border: "1px solid var(--border)",
                   borderRadius: "4px",
                   fontFamily: "var(--font-mono)",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   color: "var(--text-secondary)",
                   padding: "6px 12px",
                   cursor: "pointer",
@@ -294,16 +294,16 @@ export default function SearchPage() {
       {result && !isFetching && (
         <>
           <div style={{ display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
-            <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-muted)" }}>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)" }}>
               // {result.total} repo{result.total !== 1 ? "s" : ""} matched
             </div>
             {internalCount > 0 && (
-              <div style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--cyan)" }}>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--cyan)" }}>
                 {internalCount} tracked
               </div>
             )}
             {githubCount > 0 && (
-              <div style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "#22c55e" }}>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "#22c55e" }}>
                 {githubCount} live from GitHub
               </div>
             )}

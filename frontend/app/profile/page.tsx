@@ -244,7 +244,7 @@ export default function ProfilePage() {
             <div style={{ color: "var(--text-secondary)", fontSize: "13px", marginTop: "4px" }}>
               Signed in as {accountEmail}
             </div>
-            <div style={{ color: "var(--text-muted)", fontSize: "11px", marginTop: "6px", fontFamily: "var(--font-mono)" }}>
+            <div style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "6px", fontFamily: "var(--font-mono)" }}>
               Clerk user ID: {userId}
             </div>
           </div>
@@ -269,7 +269,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="panel" style={{ padding: "18px", display: "grid", gap: "12px" }}>
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
+        <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
           Account Details
         </div>
 
@@ -291,7 +291,7 @@ export default function ProfilePage() {
                 gap: "6px",
               }}
             >
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                 {item.label}
               </span>
               <span style={{ fontSize: "14px", color: "var(--text-primary)", fontWeight: 600, wordBreak: "break-word" }}>
@@ -303,7 +303,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="panel" style={{ padding: "18px", display: "grid", gap: "14px" }}>
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
+        <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
           Digest Email
         </div>
         <label style={{ display: "grid", gap: "6px" }}>
@@ -329,7 +329,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="panel" style={{ padding: "18px", display: "grid", gap: "12px" }}>
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
+        <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
           Digest Frequency
         </div>
         <div style={{ display: "grid", gap: "8px" }}>
@@ -363,7 +363,7 @@ export default function ProfilePage() {
       </div>
 
       <div className="panel" style={{ padding: "18px", display: "grid", gap: "12px" }}>
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
+        <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
           Vertical Preferences
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px" }}>

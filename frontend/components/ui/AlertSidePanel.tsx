@@ -214,7 +214,7 @@ export function AlertSidePanel({ isOpen, onClose }: AlertSidePanelProps) {
               <span style={{
                 background: "var(--accent-red)",
                 color: "#fff",
-                fontSize: "10px",
+                fontSize: "12px",
                 fontWeight: 700,
                 padding: "1px 6px",
                 borderRadius: "10px",
@@ -233,7 +233,7 @@ export function AlertSidePanel({ isOpen, onClose }: AlertSidePanelProps) {
                   border: "none",
                   color: "var(--text-muted)",
                   cursor: "pointer",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontFamily: "var(--font-sans)",
                   padding: "4px 6px",
                   borderRadius: "4px",
@@ -340,7 +340,7 @@ export function AlertSidePanel({ isOpen, onClose }: AlertSidePanelProps) {
                       display: "flex",
                       alignItems: "center",
                       gap: "8px",
-                      fontSize: "10px",
+                      fontSize: "12px",
                       color: "var(--text-muted)",
                       fontFamily: "var(--font-mono)",
                     }}>
@@ -349,7 +349,7 @@ export function AlertSidePanel({ isOpen, onClose }: AlertSidePanelProps) {
                         borderRadius: "4px",
                         background: "var(--bg-elevated)",
                         border: "1px solid var(--border)",
-                        fontSize: "9px",
+                        fontSize: "12px",
                         fontWeight: 600,
                       }}>
                         {alert.category}

@@ -379,7 +379,7 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
                 {/* Rank */}
                 <span style={{
                   width: "14px",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontWeight: 600,
                   color: "var(--text-muted)",
                   textAlign: "right",
@@ -467,11 +467,11 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
         <div className="bento-dist-chart" style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", padding: "18px 16px", background: "rgba(255,255,255,0.002)", overflow: "hidden", minWidth: 0 }}>
           {/* Section Title */}
           <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", minWidth: 0 }}>
-            <span style={{ fontSize: "10px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", flexShrink: 0 }}>
+            <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", flexShrink: 0 }}>
               {activeProfile ? "Category Profile" : "Ecosystem Overview"}
             </span>
             <span style={{ 
-              fontSize: "10px", 
+              fontSize: "12px", 
               color: activeProfile ? activeProfile.color : "var(--text-muted)", 
               fontWeight: 700, 
               fontFamily: "var(--font-sans)",
@@ -536,11 +536,11 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
               justifyContent: "space-between",
               minWidth: 0
             }}>
-              <span style={{ fontSize: "8px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>RANK & ROLE</span>
+              <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>RANK & ROLE</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "#ffffff", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
                 {activeProfile ? `#${activeProfile.rank}` : `--`}
               </span>
-              <span style={{ fontSize: "8px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {activeProfile 
                   ? (activeProfile.rank === "O" ? "Aggregate Others" : "Top Category Focus")
                   : `${ecosystemSummary.totalCategories} Active Categories`
@@ -559,11 +559,11 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
               justifyContent: "space-between",
               minWidth: 0
             }}>
-              <span style={{ fontSize: "8px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>STAR SHARE</span>
+              <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>STAR SHARE</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: activeProfile ? activeProfile.color : "#ffffff", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
                 {activeProfile ? `${activeProfile.percentage.toFixed(1)}%` : "100.0%"}
               </span>
-              <span style={{ fontSize: "8px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {activeProfile ? "of ecosystem stars" : "cumulative weight"}
               </span>
             </div>
@@ -579,11 +579,11 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
               justifyContent: "space-between",
               minWidth: 0
             }}>
-              <span style={{ fontSize: "8px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>STARS VOLUME</span>
+              <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>STARS VOLUME</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "#ffffff", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
                 {activeProfile ? formatNumber(activeProfile.stars) : formatNumber(total)}
               </span>
-              <span style={{ fontSize: "8px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {activeProfile ? "total category stars" : "total system stars"}
               </span>
             </div>
@@ -599,11 +599,11 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
               justifyContent: "space-between",
               minWidth: 0
             }}>
-              <span style={{ fontSize: "8px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>MOMENTUM</span>
+              <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>MOMENTUM</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "#ffffff", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
                 {activeProfile ? `+${formatNumber(activeProfile.weekly_velocity)}/wk` : `+${formatNumber(ecosystemSummary.totalVelocity)}/wk`}
               </span>
-              <span style={{ fontSize: "8px", color: activeProfile && activeProfile.mom_growth_pct >= 0 ? "var(--accent-green)" : activeProfile ? "var(--accent-red)" : "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <span style={{ fontSize: "12px", color: activeProfile && activeProfile.mom_growth_pct >= 0 ? "var(--accent-green)" : activeProfile ? "var(--accent-red)" : "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {activeProfile 
                   ? `${activeProfile.mom_growth_pct >= 0 ? "+" : ""}${activeProfile.mom_growth_pct.toFixed(1)}% MoM Growth`
                   : `${ecosystemSummary.avgGrowth >= 0 ? "+" : ""}${ecosystemSummary.avgGrowth.toFixed(1)}% MoM Avg`
@@ -622,11 +622,11 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
               justifyContent: "space-between",
               minWidth: 0
             }}>
-              <span style={{ fontSize: "8px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>REPOSITORIES</span>
+              <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>REPOSITORIES</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "#ffffff", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
                 {activeProfile ? `${activeProfile.repo_count} repos` : `${ecosystemSummary.totalRepos} repos`}
               </span>
-              <span style={{ fontSize: "8px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {activeProfile 
                   ? `${activeProfile.avg_open_prs.toFixed(1)} avg open PRs`
                   : `${ecosystemSummary.avgOpenPRs.toFixed(1)} avg open PRs`
@@ -645,11 +645,11 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
               justifyContent: "space-between",
               minWidth: 0
             }}>
-              <span style={{ fontSize: "8px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>TREND INDEX</span>
+              <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>TREND INDEX</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "#ffffff", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
                 {activeProfile ? `${activeProfile.trend_composite.toFixed(1)}/10` : `${ecosystemSummary.avgTrend.toFixed(1)}/10`}
               </span>
-              <span style={{ fontSize: "8px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {activeProfile ? "composite health index" : "overall health index"}
               </span>
             </div>

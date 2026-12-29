@@ -229,7 +229,7 @@ function StatCard({ label, value, sub, index = 0, href, trend = "neutral" }: { l
         }}>
           {svgIcons[index]}
         </span>
-        <div className="kpi-label" style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</div>
+        <div className="kpi-label" style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</div>
       </div>
 
       {/* Value */}
@@ -256,7 +256,7 @@ function StatCard({ label, value, sub, index = 0, href, trend = "neutral" }: { l
       {/* Sub text */}
       {sub && (
         <div className="kpi-sub" style={{
-          fontSize: "11px",
+          fontSize: "12px",
           fontWeight: 600,
           color: subTextColor,
           display: "flex",
@@ -576,7 +576,7 @@ function LeaderboardTable({
               display: "flex",
               alignItems: "center",
               gap: "5px",
-              fontSize: "10px",
+              fontSize: "12px",
               fontWeight: 700,
               padding: "3px 8px",
               borderRadius: "20px",
@@ -589,7 +589,7 @@ function LeaderboardTable({
               Live
             </span>
             <button style={{
-              fontSize: "11px",
+              fontSize: "12px",
               fontWeight: 600,
               padding: "4px 8px",
               borderRadius: "6px",
@@ -646,7 +646,7 @@ function LeaderboardTable({
               onClick={() => setActiveCategory(cat)}
               style={{
                 fontFamily: "var(--font-sans)",
-                fontSize: "11px",
+                fontSize: "12px",
                 fontWeight: 600,
                 padding: "4px 12px",
                 borderRadius: "16px",
@@ -699,7 +699,7 @@ function LeaderboardTable({
               onClick={() => setSortBy(s.key as any)}
               style={{
                 fontFamily: "var(--font-sans)",
-                fontSize: "11px",
+                fontSize: "12px",
                 fontWeight: 600,
                 padding: "4px 10px",
                 borderRadius: "6px",
@@ -733,13 +733,13 @@ function LeaderboardTable({
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", fontFamily: "var(--font-sans)" }}>
           <thead>
             <tr style={{ color: "var(--text-muted)", borderBottom: "1px solid var(--border)" }}>
-              {/* rank */}<th style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "11px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>#</th>
-              {/* repo */}<th style={{ padding: "9px 12px", fontWeight: 600, fontSize: "11px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Repo</th>
-              {/* category */}<th className="col-hide-mobile" style={{ padding: "9px 12px", fontWeight: 600, fontSize: "11px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Category</th>
-              {/* stars */}<th style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "11px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Stars</th>
-              {/* forks */}<th className="col-hide-tablet" style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "11px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Forks</th>
-              {/* issues */}<th className="col-hide-tablet" style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "11px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Issues</th>
-              {/* age */}<th className="col-hide-tablet" style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "11px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Age</th>
+              {/* rank */}<th style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "12px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>#</th>
+              {/* repo */}<th style={{ padding: "9px 12px", fontWeight: 600, fontSize: "12px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Repo</th>
+              {/* category */}<th className="col-hide-mobile" style={{ padding: "9px 12px", fontWeight: 600, fontSize: "12px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Category</th>
+              {/* stars */}<th style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "12px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Stars</th>
+              {/* forks */}<th className="col-hide-tablet" style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "12px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Forks</th>
+              {/* issues */}<th className="col-hide-tablet" style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "12px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Issues</th>
+              {/* age */}<th className="col-hide-tablet" style={{ padding: "9px 12px", textAlign: "right", fontWeight: 600, fontSize: "12px", letterSpacing: "0.03em", whiteSpace: "nowrap", textTransform: "uppercase" }}>Age</th>
               {/* pin */}<th style={{ padding: "9px 12px", width: "32px" }} />
             </tr>
           </thead>
@@ -781,7 +781,7 @@ function LeaderboardTable({
                         </span>
                         {repo.primary_language && (
                           <span style={{
-                            fontSize: "10px",
+                            fontSize: "12px",
                             fontWeight: 600,
                             padding: "2px 6px",
                             borderRadius: "4px",
@@ -793,7 +793,7 @@ function LeaderboardTable({
                         )}
                       </div>
                       {repo.description && (
-                        <span style={{ fontSize: "11px", color: "var(--text-muted)", lineHeight: "1.4", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                        <span style={{ fontSize: "12px", color: "var(--text-muted)", lineHeight: "1.4", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                           {repo.description}
                         </span>
                       )}
@@ -801,7 +801,7 @@ function LeaderboardTable({
                         <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", marginTop: "2px" }}>
                           {repo.topics.slice(0, 4).map((t: string) => (
                             <span key={t} style={{
-                              fontSize: "10px",
+                              fontSize: "12px",
                               color: "var(--text-muted)",
                               background: "rgba(255, 255, 255, 0.04)",
                               border: "1px solid var(--border)",
@@ -820,7 +820,7 @@ function LeaderboardTable({
                   <td className="col-hide-mobile" style={{ padding: "12px 12px", verticalAlign: "top" }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
                       <span style={{
-                        fontSize: "11px",
+                        fontSize: "12px",
                         fontWeight: 600,
                         padding: "3px 10px",
                         borderRadius: "20px",
@@ -836,7 +836,7 @@ function LeaderboardTable({
                         const secColor = getCategoryColor(cat);
                         return (
                           <span key={cat} style={{
-                            fontSize: "10px",
+                            fontSize: "12px",
                             fontWeight: 500,
                             padding: "2px 8px",
                             borderRadius: "16px",
@@ -860,7 +860,7 @@ function LeaderboardTable({
                         {formatNum(repo.current_stars)}
                       </span>
                       {repo.star_gain_label && (
-                        <span style={{ fontSize: "11px", fontWeight: 600, color: "#22c55e" }}>
+                        <span style={{ fontSize: "12px", fontWeight: 600, color: "#22c55e" }}>
                           {formatStarsChange(repo.star_gain_label)}
                         </span>
                       )}
@@ -950,14 +950,14 @@ function SustainabilityRanking({ repos }: { repos: SustainabilityEntry[] }) {
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
             <div style={{ display: "flex", alignItems: "center", gap: "6px", minWidth: 0, overflow: "hidden", flex: 1 }}>
-              <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: "10px", width: "14px", textAlign: "right", flexShrink: 0 }}>{i + 1}</span>
+              <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: "12px", width: "14px", textAlign: "right", flexShrink: 0 }}>{i + 1}</span>
               <div style={{ minWidth: 0 }}>
                 <span className="sustain-repo-name" style={{ fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", wordBreak: "break-word" }}>{repo.owner}/{repo.name}</span>
-                <span style={{ marginLeft: "6px", fontFamily: "var(--font-sans)", fontSize: "10px", color: "var(--text-muted)" }}>{repo.category}</span>
+                <span style={{ marginLeft: "6px", fontFamily: "var(--font-sans)", fontSize: "12px", color: "var(--text-muted)" }}>{repo.category}</span>
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--amber)" }}>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--amber)" }}>
                 {(repo.sustainability_score * 100).toFixed(0)}%
               </span>
               <StatusDot label={repo.sustainability_label} size="sm" />
@@ -1134,7 +1134,7 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
       <div className="panel-header ecosystem-header" style={{ flexWrap: "wrap", gap: "10px", borderBottom: "1px solid var(--border)", padding: "14px 16px" }}>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="panel-title">{title}</div>
-          <div style={{ fontFamily: "var(--font-sans)", fontSize: "11px", color: "var(--text-muted)", marginTop: "3px" }}>
+          <div style={{ fontFamily: "var(--font-sans)", fontSize: "12px", color: "var(--text-muted)", marginTop: "3px" }}>
             Ecosystem landscape mapping repository star momentum (X-axis) against project health score (Y-axis).
           </div>
         </div>
@@ -1147,7 +1147,7 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
               background: "transparent",
               border: "1px dashed var(--border)",
               color: "var(--text-secondary)",
-              fontSize: "11px",
+              fontSize: "12px",
               padding: "4px 10px",
               borderRadius: "4px",
               cursor: "pointer",
@@ -1189,7 +1189,7 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
                     alignItems: "center",
                     gap: "6px",
                     fontFamily: "var(--font-mono)",
-                    fontSize: "9.5px",
+                    fontSize: "12px",
                     background: isDisabled ? "transparent" : "var(--bg-elevated)",
                     border: `1px solid ${isDisabled ? "var(--border)" : color + "33"}`,
                     padding: "4px 9px",
@@ -1220,15 +1220,15 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
                   <XAxis
                     type="number" dataKey="x" name="Trend"
                     domain={[0, "auto"]}
-                    tick={{ fontSize: 9, fill: "var(--text-muted)", fontFamily: "var(--font-mono)" }}
-                    label={{ value: "Star Momentum (Trend Score)", position: "insideBottom", offset: -5, fontSize: 10, fill: "var(--text-muted)", fontFamily: "var(--font-sans)", fontWeight: 600 }}
+                    tick={{ fontSize: 12, fill: "var(--text-muted)", fontFamily: "var(--font-mono)" }}
+                    label={{ value: "Star Momentum (Trend Score)", position: "insideBottom", offset: -5, fontSize: 12, fill: "var(--text-muted)", fontFamily: "var(--font-sans)", fontWeight: 600 }}
                   />
                   <YAxis
                     type="number" dataKey="y" name="Sustainability"
                     domain={[0, 100]}
                     width={60}
-                    tick={{ fontSize: 9, fill: "var(--text-muted)", fontFamily: "var(--font-mono)" }}
-                    label={{ value: "Project Health (Sustainability Score)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "var(--text-muted)", fontFamily: "var(--font-sans)", fontWeight: 600 }}
+                    tick={{ fontSize: 12, fill: "var(--text-muted)", fontFamily: "var(--font-mono)" }}
+                    label={{ value: "Project Health (Sustainability Score)", angle: -90, position: "insideLeft", offset: 10, fontSize: 12, fill: "var(--text-muted)", fontFamily: "var(--font-sans)", fontWeight: 600 }}
                   />
                   <ZAxis range={[30, 30]} />
                   <Tooltip
@@ -1241,15 +1241,15 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
                           background: "var(--bg-surface)", 
                           border: "1px solid var(--border)", 
                           padding: "8px 12px", 
-                          fontSize: "11px", 
+                          fontSize: "12px", 
                           fontFamily: "var(--font-mono)", 
                           borderRadius: "6px", 
                           boxShadow: "0 8px 32px rgba(0,0,0,0.5)" 
                         }}>
                           <p style={{ margin: "0 0 4px", fontWeight: 700, color: "var(--text-primary)" }}>{d.owner}/{d.name}</p>
-                          <p style={{ margin: "0 0 2px", color: "var(--cyan)", fontSize: "10px" }}>TREND: <strong>{(d.x / 100).toFixed(2)}</strong></p>
-                          <p style={{ margin: "0 0 2px", color: "var(--amber)", fontSize: "10px" }}>SUSTAIN: <strong>{d.y.toFixed(0)}%</strong></p>
-                          <p style={{ margin: 0, color: categoryColorMap[d.category] || "#58a6ff", fontSize: "9.5px", letterSpacing: "0.04em", textTransform: "uppercase" }}>{d.category}</p>
+                          <p style={{ margin: "0 0 2px", color: "var(--cyan)", fontSize: "12px" }}>TREND: <strong>{(d.x / 100).toFixed(2)}</strong></p>
+                          <p style={{ margin: "0 0 2px", color: "var(--amber)", fontSize: "12px" }}>SUSTAIN: <strong>{d.y.toFixed(0)}%</strong></p>
+                          <p style={{ margin: 0, color: categoryColorMap[d.category] || "#58a6ff", fontSize: "12px", letterSpacing: "0.04em", textTransform: "uppercase" }}>{d.category}</p>
                         </div>
                       );
                     }}
@@ -1283,14 +1283,14 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
             /* Repo Details View */
             <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "14px", height: "100%", overflowY: "auto" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "9px", fontFamily: "var(--font-mono)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em" }}>Repository details</span>
+                <span style={{ fontSize: "12px", fontFamily: "var(--font-mono)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em" }}>Repository details</span>
                 <button 
                   onClick={() => setSelectedRepo(null)}
                   style={{
                     background: "none",
                     border: "none",
                     color: "var(--text-secondary)",
-                    fontSize: "11px",
+                    fontSize: "12px",
                     cursor: "pointer",
                     padding: "2px 6px",
                     fontFamily: "var(--font-sans)",
@@ -1326,7 +1326,7 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
                   display: "inline-flex", 
                   alignItems: "center", 
                   gap: "4px", 
-                  fontSize: "9.5px", 
+                  fontSize: "12px", 
                   fontFamily: "var(--font-mono)", 
                   color: categoryColorMap[selectedRepo.category] || "#58a6ff", 
                   marginTop: "6px",
@@ -1342,25 +1342,25 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
 
               <div style={{ borderTop: "1px solid var(--border)", paddingTop: "12px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Stars</span>
+                  <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Stars</span>
                   <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
                     {formatCompactNumber(selectedRepo.stars)}
                   </span>
                 </div>
                 <div>
-                  <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Language</span>
+                  <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Language</span>
                   <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
                     {selectedRepo.primary_language || "—"}
                   </span>
                 </div>
                 <div>
-                  <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Velocity (7D)</span>
+                  <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Velocity (7D)</span>
                   <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--accent-green)", fontFamily: "var(--font-mono)" }}>
                     +{formatCompactNumber(selectedRepo.star_velocity_7d)}
                   </span>
                 </div>
                 <div>
-                  <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Age</span>
+                  <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Age</span>
                   <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
                     {formatRepoAge(selectedRepo.age_days)}
                   </span>
@@ -1370,7 +1370,7 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
               {/* Gauge scores */}
               <div style={{ borderTop: "1px solid var(--border)", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
                 <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "var(--text-secondary)", marginBottom: "4px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--text-secondary)", marginBottom: "4px" }}>
                     <span>Trend Momentum</span>
                     <span style={{ fontFamily: "var(--font-mono)", color: "var(--cyan)", fontWeight: 700 }}>
                       {selectedRepo.trend_score.toFixed(2)}
@@ -1382,7 +1382,7 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
                 </div>
 
                 <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "var(--text-secondary)", marginBottom: "4px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--text-secondary)", marginBottom: "4px" }}>
                     <span>Project Sustainability</span>
                     <span style={{ fontFamily: "var(--font-mono)", color: "var(--amber)", fontWeight: 700 }}>
                       {(selectedRepo.sustainability_score * 100).toFixed(0)}%
@@ -1396,13 +1396,13 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
 
               {selectedRepo.topics && selectedRepo.topics.length > 0 && (
                 <div style={{ borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
-                  <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", marginBottom: "6px" }}>topics</span>
+                  <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", marginBottom: "6px" }}>topics</span>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
                     {selectedRepo.topics.slice(0, 8).map(topic => (
                       <span
                         key={topic}
                         style={{
-                          fontSize: "8.5px",
+                          fontSize: "12px",
                           fontFamily: "var(--font-mono)",
                           background: "var(--bg-elevated)",
                           color: "var(--text-secondary)",
@@ -1422,34 +1422,34 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
             /* Macro Overview Insights View */
             <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "14px", height: "100%" }}>
               <div>
-                <span style={{ fontSize: "9px", fontFamily: "var(--font-mono)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em" }}>Ecosystem Insights</span>
+                <span style={{ fontSize: "12px", fontFamily: "var(--font-mono)", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em" }}>Ecosystem Insights</span>
                 <h3 style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", margin: "4px 0 0 0" }}>Landscape Overview</h3>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "10px", borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
                 <div style={{ padding: "8px 10px", background: "rgba(255,255,255,0.01)", border: "1px solid var(--border)", borderRadius: "6px" }}>
-                  <span style={{ display: "block", fontSize: "8.5px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Total Projects Mapped</span>
+                  <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Total Projects Mapped</span>
                   <span style={{ fontSize: "18px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
                     {filteredRepos.length}
                   </span>
                 </div>
 
                 <div style={{ padding: "8px 10px", background: "rgba(255,255,255,0.01)", border: "1px solid var(--border)", borderRadius: "6px" }}>
-                  <span style={{ display: "block", fontSize: "8.5px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Avg Sustainability</span>
+                  <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Avg Sustainability</span>
                   <span style={{ fontSize: "18px", fontWeight: 700, color: "var(--accent-yellow)", fontFamily: "var(--font-mono)" }}>
                     {(filteredRepos.reduce((acc, r) => acc + r.sustainability_score, 0) / Math.max(filteredRepos.length, 1) * 100).toFixed(1)}%
                   </span>
                 </div>
 
                 <div style={{ padding: "8px 10px", background: "rgba(255,255,255,0.01)", border: "1px solid var(--border)", borderRadius: "6px" }}>
-                  <span style={{ display: "block", fontSize: "8.5px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Avg Weekly Star Gain</span>
+                  <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Avg Weekly Star Gain</span>
                   <span style={{ fontSize: "18px", fontWeight: 700, color: "var(--accent-green)", fontFamily: "var(--font-mono)" }}>
                     +{Math.round(filteredRepos.reduce((acc, r) => acc + r.star_velocity_7d, 0) / Math.max(filteredRepos.length, 1))}
                   </span>
                 </div>
               </div>
 
-              <div style={{ marginTop: "auto", padding: "10px", background: "rgba(132,204,22,0.03)", border: "1px dashed rgba(132,204,22,0.15)", borderRadius: "6px", fontSize: "11px", color: "var(--text-secondary)", lineHeight: 1.3 }}>
+              <div style={{ marginTop: "auto", padding: "10px", background: "rgba(132,204,22,0.03)", border: "1px dashed rgba(132,204,22,0.15)", borderRadius: "6px", fontSize: "12px", color: "var(--text-secondary)", lineHeight: 1.3 }}>
                 💡 <strong>Interactive:</strong> Click any dot in the scatter plot to inspect repository health, age, tags, and momentum stats in this panel.
               </div>
             </div>
@@ -1487,12 +1487,12 @@ function EcosystemMapChart({ repos, title = "Ecosystem Landscape Map" }: { repos
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-                  <span style={{ color: color, fontWeight: 700, fontSize: "11.5px" }}>{label}</span>
-                  <span style={{ fontSize: "9.5px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", background: "rgba(255,255,255,0.03)", padding: "1px 5px", borderRadius: "3px" }}>
+                  <span style={{ color: color, fontWeight: 700, fontSize: "12px" }}>{label}</span>
+                  <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", background: "rgba(255,255,255,0.03)", padding: "1px 5px", borderRadius: "3px" }}>
                     {count}
                   </span>
                 </div>
-                <span style={{ color: "var(--text-muted)", fontSize: "9px", lineHeight: 1.2 }}>{desc}</span>
+                <span style={{ color: "var(--text-muted)", fontSize: "12px", lineHeight: 1.2 }}>{desc}</span>
               </button>
             );
           })}
@@ -1697,8 +1697,8 @@ function AlertsPanel({
                     <div style={{ fontFamily: "var(--font-sans)", fontSize: "12px", color: "var(--text-secondary)", marginBottom: "3px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {detailText}
                     </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", fontFamily: "var(--font-sans)", fontSize: "11px", color: "var(--text-muted)" }}>
-                      <span style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)", color: "var(--accent-blue)", padding: "1px 6px", fontSize: "11px", borderRadius: "4px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", fontFamily: "var(--font-sans)", fontSize: "12px", color: "var(--text-muted)" }}>
+                      <span style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)", color: "var(--accent-blue)", padding: "1px 6px", fontSize: "12px", borderRadius: "4px" }}>
                         {alert.category}
                       </span>
                       {new Date(alert.triggered_at).toLocaleString()}
@@ -1905,7 +1905,7 @@ export default function OverviewPage() {
               <button
                 onClick={() => router.push("/leaderboard")}
                 className="btn-cyber btn-cyber-cyan"
-                style={{ fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}
+                style={{ fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
@@ -1918,7 +1918,7 @@ export default function OverviewPage() {
               <button
                 onClick={() => router.push("/compare")}
                 className="btn-cyber btn-cyber-cyan"
-                style={{ fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}
+                style={{ fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/>
@@ -1931,7 +1931,7 @@ export default function OverviewPage() {
               <button
                 onClick={() => router.push("/leaderboard")}
                 className="btn-cyber btn-cyber-cyan"
-                style={{ fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}
+                style={{ fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
@@ -1944,7 +1944,7 @@ export default function OverviewPage() {
               <button
                 onClick={() => router.push("/compare")}
                 className="btn-cyber btn-cyber-cyan"
-                style={{ fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}
+                style={{ fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px" }}
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/>
@@ -1983,7 +1983,7 @@ export default function OverviewPage() {
                 border: "1px solid rgba(63,185,80,0.25)",
                 borderRadius: "12px",
                 color: "var(--accent-green)",
-                fontSize: "11px",
+                fontSize: "12px",
                 fontWeight: 600,
               }}>
                 ✦ Personalized
@@ -2026,7 +2026,7 @@ export default function OverviewPage() {
                   borderRadius: "8px",
                   background: "var(--accent-red)",
                   color: "#fff",
-                  fontSize: "10px",
+                  fontSize: "12px",
                   fontWeight: 700,
                   lineHeight: 1.4,
                 }}>
@@ -2056,9 +2056,9 @@ export default function OverviewPage() {
           <StatCard
             index={0}
             label={vertical === "all" ? "Repos Tracked" : `${verticalLabel} Repos Tracked`}
-            value={overview.total_repos}
+            value={overview.total_repos.toLocaleString("en-US")}
             sub={overview.discovered_repos > 0
-              ? `+${overview.discovered_repos} auto-discovered`
+              ? `+${overview.discovered_repos.toLocaleString("en-US")} auto-discovered`
               : "curated baseline"}
             trend={overview.discovered_repos > 0 ? "up" : "neutral"}
           />
@@ -2089,7 +2089,7 @@ export default function OverviewPage() {
             index={3}
             label="Healthy Repos"
             value={greenCount}
-            sub={`of ${overview.total_repos} active`}
+            sub={`of ${overview.total_repos.toLocaleString("en-US")} active`}
             trend="neutral"
           />
         </div>

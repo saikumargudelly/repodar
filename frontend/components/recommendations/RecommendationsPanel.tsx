@@ -52,7 +52,7 @@ export function RecommendationsPanel({ repoOwner, repoName }: Props) {
           <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" style={{ marginRight: "6px", display: "inline-block", verticalAlign: "middle" }}><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
           {isSimilar ? "Similar repositories" : "Recommended for You"}
         </span>
-        <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+        <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
           {isSimilar ? "based on tech stack & category" : "personalized recommendations"}
         </span>
       </div>
@@ -117,7 +117,7 @@ export function RecommendationsPanel({ repoOwner, repoName }: Props) {
               )}
 
               {language && (
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-sans)" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-sans)" }}>
                   <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: dotColor, display: "inline-block" }} />
                   <span>{language}</span>
                 </div>

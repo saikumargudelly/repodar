@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const [overview, weeklyReport, alerts, leaderboard, earlyGems, earlyNew] = await Promise.all([
     fetchUpstream<{ digest_enabled?: boolean } & Record<string, unknown>>("/dashboard/overview"),
     fetchUpstream("/reports/weekly"),
-    fetchUpstream("/dashboard/alerts?unread_only=false&limit=3"),
+    fetchUpstream<Array<{ name?: string; owner?: string; metric_value?: number } & Record<string, unknown>>>("/dashboard/alerts?unread_only=false&limit=20"),
     fetchUpstream("/dashboard/leaderboard?period=7d&limit=10&vertical=ai_ml"),
     fetchUpstream("/dashboard/early-radar?max_stars=3000&sort_by=breakout_score&limit=10"),
     fetchUpstream("/dashboard/early-radar?sort_by=novelty_score&limit=10"),

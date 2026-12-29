@@ -50,9 +50,9 @@ export function StickyMetricsBar({
   };
 
   const getSustainabilityInterpretation = (score: number) => {
-    if (score >= 0.7) return "High Sustainability";
-    if (score >= 0.4) return "Medium Sustainability";
-    return "Single Maintainer Risk";
+    if (score >= 0.7) return "Healthy";
+    if (score >= 0.4) return "Caution";
+    return "Critical";
   };
   const getSustainabilityColor = (score: number) => {
     if (score >= 0.7) return "var(--accent-green)";

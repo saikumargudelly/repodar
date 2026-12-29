@@ -85,24 +85,24 @@ function PostAuthContent() {
           padding: "12px 16px",
           textAlign: "left",
           fontFamily: "var(--font-mono, monospace)",
-          fontSize: "11px",
+          fontSize: "12px",
           color: "var(--text-muted, #8b949e)",
           lineHeight: "1.7",
         }}>
           <div style={{ color: stage !== "auth" ? "var(--accent-green, #3fb950)" : "var(--text-primary)" }}>
-            {stage !== "auth" ? "✔" : "⚡"} Session credentials verified
+            {stage !== "auth" ? "✓" : "○"} Session credentials verified
           </div>
 
           {stage !== "auth" && (
             <div style={{ color: stage === "complete" ? "var(--accent-green, #3fb950)" : "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px" }}>
-              <span>{stage === "complete" ? "✔" : "⚡"} Workspace ready</span>
+              <span>{stage === "complete" ? "✓" : "○"} Workspace ready</span>
               {stage === "keys" && <span className="terminal-cursor" />}
             </div>
           )}
 
           {stage === "complete" && (
             <div style={{ color: "var(--accent-green, #3fb950)", display: "flex", alignItems: "center", gap: "6px" }}>
-              <span>⚡ Redirecting to {targetUrl}</span>
+              <span>Redirecting to {targetUrl}</span>
               <span className="terminal-cursor" />
             </div>
           )}

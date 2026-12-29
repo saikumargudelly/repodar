@@ -149,7 +149,6 @@ function SignUpContent() {
         .auth-provider-btn:hover:not(:disabled) {
           background: rgba(255, 255, 255, 0.07);
           border-color: rgba(210, 153, 34, 0.4);
-          box-shadow: 0 0 12px rgba(210, 153, 34, 0.15);
           transform: translateY(-1px);
         }
         .auth-provider-btn:active:not(:disabled) {

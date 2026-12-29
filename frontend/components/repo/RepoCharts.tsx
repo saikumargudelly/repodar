@@ -75,7 +75,7 @@ export function StarHistoryChart({ data, mentions }: {
           <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" style={{ display: "inline-block", verticalAlign: "middle" }}><path d="M3 3v18h18"></path><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path></svg>
           Star history
         </span>
-        <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+        <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
           total cumulative stars
         </span>
       </div>
@@ -89,8 +89,8 @@ export function StarHistoryChart({ data, mentions }: {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-            <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fontSize: 10, fill: "var(--text-muted)" }} width={42} tickFormatter={(v) => formatCompactNumber(v)} tickLine={false} axisLine={false} />
+            <XAxis dataKey="date" tick={{ fontSize: 12, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fontSize: 12, fill: "var(--text-muted)" }} width={42} tickFormatter={(v) => formatCompactNumber(v)} tickLine={false} axisLine={false} />
             <Tooltip {...tooltipStyle} formatter={(v: any) => [v != null ? v.toLocaleString() : "—", "Stars"]} />
             <Area type="monotone" dataKey="stars" stroke="#818cf8" fill="url(#starGrad)" strokeWidth={2} dot={false} />
             {data.map((d) =>
@@ -100,7 +100,7 @@ export function StarHistoryChart({ data, mentions }: {
                   x={d.date}
                   stroke="#ff9f43"
                   strokeDasharray="4 2"
-                  label={{ value: "💬", position: "top", fontSize: 10 }}
+                  label={{ value: "💬", position: "top", fontSize: 12 }}
                 />
               ) : null
             )}
@@ -140,8 +140,8 @@ export function DailyDeltaChart({ data }: { data: DailyMetricPoint[] }) {
         <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={180}>
           <ComposedChart data={data} margin={{ top: 10, right: 10, bottom: 0, left: -25 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-            <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fontSize: 10, fill: "var(--text-muted)" }} width={36} tickLine={false} axisLine={false} />
+            <XAxis dataKey="date" tick={{ fontSize: 12, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fontSize: 12, fill: "var(--text-muted)" }} width={36} tickLine={false} axisLine={false} />
             <Tooltip {...tooltipStyle} />
             <Bar dataKey="daily_star_delta" name="Stars Added" fill="var(--accent-green)" fillOpacity={0.7} radius={[2, 2, 0, 0]} />
           </ComposedChart>
@@ -186,8 +186,8 @@ export function ContributorChart({ data }: { data: DailyMetricPoint[] }) {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-            <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fontSize: 10, fill: "var(--text-muted)" }} width={36} tickLine={false} axisLine={false} />
+            <XAxis dataKey="date" tick={{ fontSize: 12, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fontSize: 12, fill: "var(--text-muted)" }} width={36} tickLine={false} axisLine={false} />
             <Tooltip {...tooltipStyle} />
             <Area type="monotone" dataKey="contributors" name="Total Contributors" stroke="var(--accent-green)" fill="url(#contribGrad)" strokeWidth={2} dot={false} />
           </AreaChart>
@@ -226,8 +226,8 @@ export function VelocityChart({ data }: { data: ComputedMetricPoint[] }) {
         <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={180}>
           <ComposedChart data={data} margin={{ top: 10, right: 10, bottom: 0, left: -25 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-            <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fontSize: 10, fill: "var(--text-muted)" }} width={36} tickLine={false} axisLine={false} />
+            <XAxis dataKey="date" tick={{ fontSize: 12, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fontSize: 12, fill: "var(--text-muted)" }} width={36} tickLine={false} axisLine={false} />
             <Tooltip {...tooltipStyle} />
             <Area type="monotone" dataKey="star_velocity_7d" name="7d Velocity" stroke="#38bdf8" fill="rgba(56, 189, 248, 0.05)" strokeWidth={1.5} dot={false} />
             <Bar dataKey="acceleration" name="Acceleration" fill="var(--accent-yellow)" fillOpacity={0.6} radius={[2, 2, 0, 0]} />
@@ -273,8 +273,8 @@ export function ScoreTimeline({ data }: { data: ComputedMetricPoint[] }) {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-            <XAxis dataKey="date" tick={{ fontSize: 10, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fontSize: 10, fill: "var(--text-muted)" }} width={36} tickLine={false} axisLine={false} />
+            <XAxis dataKey="date" tick={{ fontSize: 12, fill: "var(--text-muted)" }} tickFormatter={formatDateShort} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fontSize: 12, fill: "var(--text-muted)" }} width={36} tickLine={false} axisLine={false} />
             <Tooltip {...tooltipStyle} />
             <Area type="monotone" dataKey="trend_score" name="Trend Score" stroke="var(--accent-yellow)" fill="url(#scoreGrad)" strokeWidth={2} dot={false} />
           </AreaChart>

@@ -100,7 +100,10 @@ export function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProps) {
       >
         <Command label="Global Command Menu" value={search} onValueChange={setSearch}>
           <div style={{ display: "flex", alignItems: "center", borderBottom: "1px solid var(--border)", padding: "12px 16px" }}>
-            <span style={{ color: "var(--text-muted)", marginRight: "10px", fontSize: "14px" }}>🔍</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginRight: "8px", flexShrink: 0 }}>
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
             <Command.Input
               autoFocus
               placeholder="Search repositories, pages, or comparison..."
@@ -123,7 +126,7 @@ export function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProps) {
 
             {/* Comparison Selection Indicator */}
             {selectedReposForCompare.length > 0 && (
-              <Command.Group heading="Repository Comparison" style={{ color: "var(--text-muted)", fontSize: "11px", fontWeight: 600, padding: "8px 12px 4px" }}>
+              <Command.Group heading="Repository Comparison" style={{ color: "var(--text-muted)", fontSize: "12px", fontWeight: 600, padding: "8px 12px 4px" }}>
                 <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", margin: "4px 0 8px 0" }}>
                   {selectedReposForCompare.map((r) => (
                     <span
@@ -135,7 +138,7 @@ export function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProps) {
                         border: "1px solid rgba(88, 166, 255, 0.25)",
                         padding: "2px 8px",
                         borderRadius: "12px",
-                        fontSize: "11px",
+                        fontSize: "12px",
                         cursor: "pointer",
                         display: "inline-flex",
                         alignItems: "center",
@@ -170,7 +173,7 @@ export function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProps) {
             )}
 
             {/* Navigation Actions */}
-            <Command.Group heading="Navigation" style={{ color: "var(--text-muted)", fontSize: "11px", fontWeight: 600, padding: "8px 12px 4px" }}>
+            <Command.Group heading="Navigation" style={{ color: "var(--text-muted)", fontSize: "12px", fontWeight: 600, padding: "8px 12px 4px" }}>
               {[
                 { href: "/radar", label: "Go to Breakout Radar" },
                 { href: "/overview", label: "Go to Overview" },
@@ -206,7 +209,7 @@ export function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProps) {
             </Command.Group>
 
             {/* Repositories Quick Search */}
-            <Command.Group heading="Repositories" style={{ color: "var(--text-muted)", fontSize: "11px", fontWeight: 600, padding: "12px 12px 4px" }}>
+            <Command.Group heading="Repositories" style={{ color: "var(--text-muted)", fontSize: "12px", fontWeight: 600, padding: "12px 12px 4px" }}>
               {filteredRepos.map((repo) => {
                 const isSelected = selectedReposForCompare.some((r) => r.repo_id === repo.repo_id);
                 return (
@@ -243,7 +246,7 @@ export function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProps) {
                         border: "1px solid var(--border)",
                         borderRadius: "4px",
                         padding: "2px 8px",
-                        fontSize: "11px",
+                        fontSize: "12px",
                         cursor: "pointer"
                       }}
                     >
@@ -256,7 +259,7 @@ export function CommandPalette({ isOpen, setIsOpen }: CommandPaletteProps) {
           </Command.List>
 
           {/* Footer help */}
-          <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--border)", padding: "10px 16px", fontSize: "11px", color: "var(--text-muted)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--border)", padding: "10px 16px", fontSize: "12px", color: "var(--text-muted)" }}>
             <span>Use ↑↓ to navigate, Enter to select</span>
             <span>ESC to close</span>
           </div>

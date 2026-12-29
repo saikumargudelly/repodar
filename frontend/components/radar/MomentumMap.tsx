@@ -70,10 +70,15 @@ export function MomentumMap({
   }, [isLoading]);
 
   const mapRepos = useMemo(() => {
-    if (repos.length <= MAX_TREEMAP_REPOS) return repos;
-    return [...repos]
-      .sort((a, b) => getDailyVelocity(b) - getDailyVelocity(a))
-      .slice(0, MAX_TREEMAP_REPOS);
+    const seen = new Set<string>();
+    const deduped: RadarRepo[] = [];
+    for (const r of [...repos].sort((a, b) => getDailyVelocity(b) - getDailyVelocity(a))) {
+      const key = `${r.owner}/${r.name}`.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(r);
+    }
+    return deduped.length <= MAX_TREEMAP_REPOS ? deduped : deduped.slice(0, MAX_TREEMAP_REPOS);
   }, [repos]);
 
   const { minVel, maxVel } = useMemo(() => {
@@ -206,7 +211,7 @@ export function MomentumMap({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                fontSize: "10px",
+                fontSize: "12px",
                 fontWeight: 600,
                 letterSpacing: "0.6px",
                 color: "var(--muted)",
@@ -322,7 +327,7 @@ export function MomentumMap({
                             <span
                               className="mono"
                               style={{
-                                fontSize: "9px",
+                                fontSize: "12px",
                                 padding: "1px 5px",
                                 borderRadius: "3px",
                                 background: "rgba(0,0,0,0.35)",
@@ -359,7 +364,7 @@ export function MomentumMap({
                               {showLarge && (
                                 <div
                                   className="mono"
-                                  style={{ fontSize: "10px", color: "rgba(255,255,255,0.65)" }}
+                                  style={{ fontSize: "12px", color: "rgba(255,255,255,0.65)" }}
                                 >
                                   {formatStars(r.stars)}★ · Score {score}
                                 </div>
@@ -384,7 +389,7 @@ export function MomentumMap({
                         ) : (
                           <div
                             className="mono"
-                            style={{ fontWeight: 700, color: col, fontSize: "10.5px" }}
+                            style={{ fontWeight: 700, color: col, fontSize: "12px" }}
                           >
                             {formatVelocity(vel)}
                           </div>
@@ -413,7 +418,7 @@ export function MomentumMap({
             width: "235px",
             boxShadow: "0 16px 36px rgba(0,0,0,0.65)",
             zIndex: 60,
-            fontSize: "11.5px",
+            fontSize: "12px",
           }}
         >
           <div className="mono" style={{ fontWeight: 700, marginBottom: "3px", color: "#fff" }}>
@@ -422,7 +427,7 @@ export function MomentumMap({
           <div
             style={{
               color: "var(--muted)",
-              fontSize: "11px",
+              fontSize: "12px",
               marginBottom: "6px",
               lineHeight: 1.35,
             }}
@@ -434,7 +439,7 @@ export function MomentumMap({
             style={{
               display: "flex",
               justifyContent: "space-between",
-              fontSize: "10.5px",
+              fontSize: "12px",
               borderTop: "1px solid var(--border)",
               paddingTop: "5px",
             }}

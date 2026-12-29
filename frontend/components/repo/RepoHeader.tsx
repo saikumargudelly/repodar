@@ -288,7 +288,7 @@ export function RepoHeader({
                   gap: "10px",
                 }}
               >
-                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-primary)" }}>
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)" }}>
                   Embed Live Repodar Badge in README.md
                 </div>
                 <div style={{ padding: "10px", background: "var(--bg-primary)", border: "1px solid var(--border)", borderRadius: "6px", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -307,7 +307,7 @@ export function RepoHeader({
                     border: "1px solid var(--border)",
                     borderRadius: "6px",
                     fontFamily: "var(--font-mono)",
-                    fontSize: "10px",
+                    fontSize: "12px",
                     color: "var(--text-secondary)",
                     overflowX: "auto",
                     whiteSpace: "pre-wrap",
@@ -475,17 +475,17 @@ export function RepoHeader({
         className="grid grid-cols-2 md:grid-cols-5 gap-4"
         style={{
           fontFamily: "var(--font-mono)",
-          fontSize: "11px",
+          fontSize: "12px",
           color: "var(--text-muted)",
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-          <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Category</span>
+          <span style={{ fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Category</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center" }}>
             <span style={{ color: "var(--accent-blue)", fontWeight: 600 }}>{repo.category}</span>
             {repo.categories && repo.categories.filter((c: string) => c !== repo.category).map((c: string) => (
               <span key={c} style={{
-                fontSize: "10px",
+                fontSize: "12px",
                 color: "var(--text-muted)",
                 background: "rgba(255, 255, 255, 0.05)",
                 border: "1px solid var(--border)",
@@ -498,39 +498,46 @@ export function RepoHeader({
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-          <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Health Status</span>
-          <div>
-            <span style={{ color: "var(--accent-green)", fontWeight: 600, marginRight: "6px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 }}>
+          <span style={{ fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Health Status</span>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: "8px", rowGap: "2px" }}>
+            <span style={{
+              color: (repo.sustainability_score ?? 0) >= 0.7
+                ? "var(--accent-green)"
+                : (repo.sustainability_score ?? 0) >= 0.4
+                  ? "var(--accent-yellow)"
+                  : "var(--accent-red)",
+              fontWeight: 600,
+            }}>
               {getSustainabilityText(repo.sustainability_score ?? 0)}
             </span>
-            <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>
+            <span style={{ fontSize: "12px", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
               ({repo.sustainability_score?.toFixed(2) ?? "—"})
             </span>
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-          <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Adoption Growth</span>
-          <div>
-            <span style={{ color: "var(--text-primary)", fontWeight: 600, marginRight: "6px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 }}>
+          <span style={{ fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Adoption Growth</span>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: "8px", rowGap: "2px" }}>
+            <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
               {getVelocityText(repo.star_velocity_7d ?? 0)}
             </span>
-            <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>
-              (+{repo.star_velocity_7d?.toFixed(1) ?? "—"}/d)
+            <span style={{ fontSize: "12px", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+              (+{repo.star_velocity_7d != null ? repo.star_velocity_7d.toLocaleString("en-US", { maximumFractionDigits: 1 }) : "—"}/d)
             </span>
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-          <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Community Scope</span>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 }}>
+          <span style={{ fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Community Scope</span>
           <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
             {contributorCount.toLocaleString()} committers
           </span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-          <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Last Ingested</span>
+          <span style={{ fontSize: "12px", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.04em" }}>Last Ingested</span>
           <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{lastFetched}</span>
         </div>
       </div>

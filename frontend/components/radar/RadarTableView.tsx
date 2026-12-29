@@ -66,7 +66,7 @@ export function RadarTableView({
 
   const thStyle: React.CSSProperties = {
     textAlign: "left",
-    fontSize: "10px",
+    fontSize: "12px",
     color: "var(--dim)",
     padding: "10px 12px",
     borderBottom: "1px solid var(--border)",
@@ -169,7 +169,7 @@ export function RadarTableView({
                   <b className="mono" style={{ color: "#fff" }}>
                     {r.name}
                   </b>
-                  <span style={{ fontSize: "11px", color: "var(--dim)", marginLeft: "6px" }}>
+                  <span style={{ fontSize: "12px", color: "var(--dim)", marginLeft: "6px" }}>
                     {getCanonicalCategory(r)}
                   </span>
                 </td>
@@ -177,7 +177,7 @@ export function RadarTableView({
                   <span
                     className="mono"
                     style={{
-                      fontSize: "9px",
+                      fontSize: "12px",
                       padding: "2px 6px",
                       borderRadius: "3px",
                       background: "rgba(0,0,0,0.35)",

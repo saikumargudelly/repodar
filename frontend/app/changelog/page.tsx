@@ -136,7 +136,7 @@ export default function ChangelogPage() {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          font-size: 11px;
+          font-size: 12px;
           color: var(--text-muted);
         }
         .ld-footer-links { display: flex; gap: 16px; }

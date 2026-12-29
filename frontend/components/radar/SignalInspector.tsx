@@ -36,7 +36,7 @@ function HealthBar({ label, value, color }: { label: string; value: number; colo
         style={{
           display: "flex",
           justifyContent: "space-between",
-          fontSize: "11px",
+          fontSize: "12px",
           color: "var(--muted)",
           marginBottom: "4px",
         }}
@@ -158,7 +158,7 @@ export function SignalInspector({
           }}
         >
           <div style={{ minWidth: 0 }}>
-            <div className="mono" style={{ fontSize: "11px", color: "var(--muted)" }}>
+            <div className="mono" style={{ fontSize: "12px", color: "var(--muted)" }}>
               {repo.owner} /
             </div>
             <div
@@ -178,7 +178,7 @@ export function SignalInspector({
             <span
               className="mono"
               style={{
-                fontSize: "10px",
+                fontSize: "12px",
                 fontWeight: 600,
                 padding: "3px 7px",
                 borderRadius: "4px",
@@ -236,11 +236,11 @@ export function SignalInspector({
               <div className="mono" style={{ fontSize: "20px", fontWeight: 700, color: col }}>
                 {formatVelocity(vel)}
               </div>
-              <div style={{ fontSize: "11px", color: "var(--dim)" }}>
+              <div style={{ fontSize: "12px", color: "var(--dim)" }}>
                 7-day pace · {growth7d >= 0 ? `+${growth7d}%` : `${growth7d}%`} acceleration
               </div>
             </div>
-            <span className="mono" style={{ fontSize: "11px", color: "var(--muted)" }}>
+            <span className="mono" style={{ fontSize: "12px", color: "var(--muted)" }}>
               {repo.primary_language || "Multi"}
             </span>
           </div>
@@ -278,7 +278,7 @@ export function SignalInspector({
               padding: "9px 10px",
             }}
           >
-            <div style={{ fontSize: "10.5px", color: "var(--dim)", marginBottom: "3px" }}>
+            <div style={{ fontSize: "12px", color: "var(--dim)", marginBottom: "3px" }}>
               Breakout Signal
             </div>
             <div className="mono" style={{ fontSize: "14px", fontWeight: 700 }}>
@@ -293,7 +293,7 @@ export function SignalInspector({
               padding: "9px 10px",
             }}
           >
-            <div style={{ fontSize: "10.5px", color: "var(--dim)", marginBottom: "3px" }}>
+            <div style={{ fontSize: "12px", color: "var(--dim)", marginBottom: "3px" }}>
               Total Stars
             </div>
             <div className="mono" style={{ fontSize: "14px", fontWeight: 700 }}>
@@ -308,7 +308,7 @@ export function SignalInspector({
               padding: "9px 10px",
             }}
           >
-            <div style={{ fontSize: "10.5px", color: "var(--dim)", marginBottom: "3px" }}>
+            <div style={{ fontSize: "12px", color: "var(--dim)", marginBottom: "3px" }}>
               Repo Age
             </div>
             <div className="mono" style={{ fontSize: "14px", fontWeight: 700 }}>
@@ -323,7 +323,7 @@ export function SignalInspector({
               padding: "9px 10px",
             }}
           >
-            <div style={{ fontSize: "10.5px", color: "var(--dim)", marginBottom: "3px" }}>
+            <div style={{ fontSize: "12px", color: "var(--dim)", marginBottom: "3px" }}>
               Health Status
             </div>
             <div

@@ -57,7 +57,7 @@ export function SignalExplainer({ scores, trendExplanation }: SignalExplainerPro
           <span style={{ fontSize: "13px", fontWeight: "bold", color: "var(--accent-green)", minWidth: "90px", fontFamily: "var(--font-mono)" }}>
             +{latest.star_velocity_7d?.toFixed(1)}/day
           </span>
-          <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
             {velChangePct >= 0 ? "+" : ""}{velChangePct.toFixed(0)}% vs prior week
           </span>
         </div>
@@ -70,7 +70,7 @@ export function SignalExplainer({ scores, trendExplanation }: SignalExplainerPro
           <span style={{ fontSize: "13px", fontWeight: "bold", color: "var(--text-primary)", minWidth: "90px" }}>
             {accelStatus}
           </span>
-          <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
             accel: {accel.toFixed(4)}
           </span>
         </div>
@@ -83,7 +83,7 @@ export function SignalExplainer({ scores, trendExplanation }: SignalExplainerPro
           <span style={{ fontSize: "13px", fontWeight: "bold", color: "var(--accent-yellow)", minWidth: "90px", fontFamily: "var(--font-mono)" }}>
             {latest.trend_score?.toFixed(4)}
           </span>
-          <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
             {trendChangePct >= 0 ? "+" : ""}{trendChangePct.toFixed(1)}% vs prior snapshot
           </span>
         </div>
@@ -97,7 +97,7 @@ export function SignalExplainer({ scores, trendExplanation }: SignalExplainerPro
           }}>
             <span style={{
               display: "block",
-              fontSize: "10px",
+              fontSize: "12px",
               fontWeight: 700,
               color: "var(--accent-yellow)",
               textTransform: "uppercase",

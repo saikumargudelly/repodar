@@ -169,17 +169,17 @@ export default function WatchlistPage() {
                           {item.owner}/{item.name}
                         </a>
                         {item.primary_language && (
-                          <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px",
+                          <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px",
                             color: "var(--text-muted)", marginLeft: "6px" }}>
                             {item.primary_language}
                           </span>
                         )}
                       </div>
-                      <div style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)", marginTop: "2px" }}>
+                      <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
                         {item.age_days}d old · since {new Date(item.created_at).toLocaleDateString()}
                       </div>
                     </td>
-                    <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "11px",
+                    <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "12px",
                       color: "var(--text-secondary)" }}>
                       {item.category.replace(/_/g, " ")}
                     </td>
@@ -196,11 +196,11 @@ export default function WatchlistPage() {
                     <td style={{ padding: "12px 16px" }}>
                       {item.sustainability_label ? <StatusDot label={item.sustainability_label} size="sm" /> : "—"}
                     </td>
-                    <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "10px",
+                    <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "12px",
                       color: "var(--text-muted)" }}>
                       {item.alert_threshold != null ? `≥ ${item.alert_threshold}` : "—"}
                       {item.notify_email && (
-                        <div style={{ fontSize: "10px", color: "var(--cyan)" }}>◈ {item.notify_email}</div>
+                        <div style={{ fontSize: "12px", color: "var(--cyan)" }}>◈ {item.notify_email}</div>
                       )}
                     </td>
                     <td style={{ padding: "12px 16px" }}>
@@ -208,14 +208,14 @@ export default function WatchlistPage() {
                         <button onClick={() => editingId === item.id ? setEditingId(null) : startEdit(item)}
                           style={{ padding: "4px 8px", background: "transparent",
                             border: "1px solid var(--border)", cursor: "pointer",
-                            fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--cyan)",
+                            fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--cyan)",
                             letterSpacing: "0.06em" }}>
                           {editingId === item.id ? "CANCEL" : "EDIT"}
                         </button>
                         <button onClick={() => removeMutation.mutate(item.id)} disabled={removeMutation.isPending}
                           style={{ padding: "4px 8px", background: "transparent",
                             border: "1px solid var(--pink)", cursor: "pointer",
-                            fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--pink)",
+                            fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--pink)",
                             letterSpacing: "0.06em" }}>
                           REMOVE
                         </button>
@@ -228,17 +228,17 @@ export default function WatchlistPage() {
                       <td colSpan={8} style={{ padding: "12px 16px" }}>
                         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "flex-end" }}>
                           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                            <label style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)", letterSpacing: "0.06em" }}>ALERT THRESHOLD</label>
+                            <label style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", letterSpacing: "0.06em" }}>ALERT THRESHOLD</label>
                             <input type="number" step="0.001" placeholder="e.g. 0.05" value={editThreshold}
                               onChange={(e) => setEditThreshold(e.target.value)} className="cyber-input" style={{ width: "140px" }} />
                           </div>
                           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                            <label style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)", letterSpacing: "0.06em" }}>NOTIFY EMAIL</label>
+                            <label style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", letterSpacing: "0.06em" }}>NOTIFY EMAIL</label>
                             <input type="email" placeholder="you@example.com" value={editEmail}
                               onChange={(e) => setEditEmail(e.target.value)} className="cyber-input" style={{ width: "200px" }} />
                           </div>
                           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                            <label style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)", letterSpacing: "0.06em" }}>WEBHOOK URL</label>
+                            <label style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", letterSpacing: "0.06em" }}>WEBHOOK URL</label>
                             <input type="url" placeholder="https://…" value={editWebhook}
                               onChange={(e) => setEditWebhook(e.target.value)} className="cyber-input" style={{ width: "240px" }} />
                           </div>

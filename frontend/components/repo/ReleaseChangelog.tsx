@@ -59,7 +59,7 @@ export function ReleaseChangelog({ releases, owner, name }: ReleaseChangelogProp
                 {r.is_prerelease && (
                   <span 
                     style={{ 
-                      fontSize: "10px", 
+                      fontSize: "12px", 
                       background: "rgba(210, 153, 34, 0.1)", 
                       color: "var(--accent-yellow)", 
                       padding: "1px 6px", 
@@ -71,7 +71,7 @@ export function ReleaseChangelog({ releases, owner, name }: ReleaseChangelogProp
                     PRE-RELEASE
                   </span>
                 )}
-                <span style={{ fontSize: "10px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
                   {r.published_at.slice(0, 10)}
                 </span>
                 {r.name && r.name !== r.tag_name && (

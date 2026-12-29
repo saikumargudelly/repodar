@@ -68,7 +68,7 @@ function RepositoryJourney({ repo, dailyMetrics }: { repo: any; dailyMetrics?: a
       <div>
         <div style={{ borderBottom: "none", padding: "0 0 12px 0", marginBottom: 0 }}>
           <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px" }}>
-            📈 Repository lifecycle journey
+            Repository lifecycle journey
           </span>
         </div>
         <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "0 0 20px 0" }}>
@@ -82,7 +82,7 @@ function RepositoryJourney({ repo, dailyMetrics }: { repo: any; dailyMetrics?: a
           <div style={{ position: "relative" }}>
             <span style={{ position: "absolute", left: "-26px", top: "3px", width: "10px", height: "10px", borderRadius: "50%", background: "var(--text-muted)", border: "2px solid var(--bg-primary)" }} />
             <span style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-primary)" }}>Project Origin</span>
-            <span style={{ display: "block", fontSize: "10px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
               Created: {formatDateFriendly(repo.created_at)}
             </span>
           </div>
@@ -91,10 +91,10 @@ function RepositoryJourney({ repo, dailyMetrics }: { repo: any; dailyMetrics?: a
           <div style={{ position: "relative" }}>
             <span style={{ position: "absolute", left: "-26px", top: "3px", width: "10px", height: "10px", borderRadius: "50%", background: "var(--accent-blue)", border: "2px solid var(--bg-primary)" }} />
             <span style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-primary)" }}>Observation Baseline</span>
-            <span style={{ display: "block", fontSize: "10px", color: "var(--text-secondary)" }}>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-secondary)" }}>
               Stars: {first.stars.toLocaleString()} · {first.contributors} committers
             </span>
-            <span style={{ display: "block", fontSize: "9px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
               Snapshot: {formatDateFriendly(first.date)}
             </span>
           </div>
@@ -103,22 +103,22 @@ function RepositoryJourney({ repo, dailyMetrics }: { repo: any; dailyMetrics?: a
           <div style={{ position: "relative" }}>
             <span style={{ position: "absolute", left: "-26px", top: "3px", width: "10px", height: "10px", borderRadius: "50%", background: "var(--accent-yellow)", border: "2px solid var(--bg-primary)" }} />
             <span style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-primary)" }}>Snapshot Midpoint</span>
-            <span style={{ display: "block", fontSize: "10px", color: "var(--text-secondary)" }}>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-secondary)" }}>
               Stars: {midpoint.stars.toLocaleString()} · {midpoint.releases} releases
             </span>
-            <span style={{ display: "block", fontSize: "9px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
               Snapshot: {formatDateFriendly(midpoint.date)}
             </span>
           </div>
 
           {/* Milestone 4: Current */}
           <div style={{ position: "relative" }}>
-            <span style={{ position: "absolute", left: "-26px", top: "3px", width: "12px", height: "12px", borderRadius: "50%", background: "var(--accent-green)", border: "2px solid var(--bg-primary)", boxShadow: "0 0 6px var(--accent-green)" }} />
-            <span style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--accent-green)" }}>Current Telemetry</span>
-            <span style={{ display: "block", fontSize: "10px", color: "var(--text-secondary)" }}>
-              Stars: {latest.stars.toLocaleString()} · Velocity: +{repo.star_velocity_7d?.toFixed(1)}/day
+            <span style={{ position: "absolute", left: "-26px", top: "3px", width: "12px", height: "12px", borderRadius: "50%", background: "var(--accent-green)", border: "2px solid var(--bg-primary)" }} />
+            <span style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "var(--accent-green)" }}>Current Telemetry</span>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>
+              Stars: {latest.stars.toLocaleString("en-US")} · Velocity: +{repo.star_velocity_7d != null ? repo.star_velocity_7d.toLocaleString("en-US", { maximumFractionDigits: 1 }) : "—"}/day
             </span>
-            <span style={{ display: "block", fontSize: "9px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
               Latest: {formatDateFriendly(latest.date)}
             </span>
           </div>
@@ -126,7 +126,7 @@ function RepositoryJourney({ repo, dailyMetrics }: { repo: any; dailyMetrics?: a
         </div>
       </div>
 
-      <div style={{ fontSize: "10px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", borderTop: "1px solid rgba(255,255,255,0.03)", paddingTop: "8px", marginTop: "12px" }}>
+      <div style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", borderTop: "1px solid rgba(255,255,255,0.03)", paddingTop: "8px", marginTop: "12px" }}>
         Source: Database Ingestion Tracker
       </div>
     </div>
@@ -195,10 +195,10 @@ function SustainabilityDiagnostics({ repo }: { repo: any }) {
         <div style={{ marginBottom: "16px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
             <span 
-              style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, cursor: "help", borderBottom: "1px dotted var(--border)" }}
+              style={{ fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, cursor: "help", borderBottom: "1px dotted var(--border)" }}
               title="Overall maintenance score calculated from active contributor retention (30%), issue close rates (30%), release frequency (20%), and fork-to-star ratio (20%)."
             >
-              Health Score <Link href="/docs#health-score" style={{ color: "var(--accent-yellow)", textDecoration: "none", fontSize: "9px", textTransform: "none", fontWeight: "normal" }}>(?)</Link>
+              Health Score <Link href="/docs#health-score" style={{ color: "var(--accent-yellow)", textDecoration: "none", fontSize: "12px", textTransform: "none", fontWeight: "normal" }}>(?)</Link>
             </span>
             <span style={{ fontSize: "14px", fontWeight: 800, color: ratingColor }}>{score} / 100</span>
           </div>
@@ -210,21 +210,21 @@ function SustainabilityDiagnostics({ repo }: { repo: any }) {
         {/* Telemetry Grid */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "16px" }}>
           <div style={{ background: "rgba(255,255,255,0.01)", border: "1px solid var(--border)", borderRadius: "6px", padding: "8px 10px" }}>
-            <span style={{ display: "block", fontSize: "9px", color: "var(--text-muted)", textTransform: "uppercase" }}>Project Age</span>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase" }}>Project Age</span>
             <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)" }}>{ageStr}</span>
           </div>
           <div style={{ background: "rgba(255,255,255,0.01)", border: "1px solid var(--border)", borderRadius: "6px", padding: "8px 10px" }}>
-            <span style={{ display: "block", fontSize: "9px", color: "var(--text-muted)", textTransform: "uppercase" }}>Language</span>
+            <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase" }}>Language</span>
             <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)" }}>{repo.primary_language || "N/A"}</span>
           </div>
         </div>
 
         {/* Recommendation explanation */}
         <div style={{ background: "rgba(255, 255, 255, 0.005)", borderTop: "1px solid var(--border)", borderRight: "1px solid var(--border)", borderBottom: "1px solid var(--border)", borderLeftWidth: "3px", borderLeftStyle: "solid", borderLeftColor: barColor, borderRadius: "4px", padding: "10px 12px" }}>
-          <span style={{ display: "block", fontSize: "10px", fontWeight: 700, color: ratingColor, textTransform: "uppercase", marginBottom: "3px" }}>
+          <span style={{ display: "block", fontSize: "12px", fontWeight: 700, color: ratingColor, textTransform: "uppercase", marginBottom: "3px" }}>
             Rating: {label}
           </span>
-          <p style={{ fontSize: "11px", color: "var(--text-secondary)", margin: 0, lineHeight: 1.5 }}>
+          <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: 0, lineHeight: 1.5 }}>
             {explanation}
           </p>
         </div>
@@ -524,7 +524,7 @@ export default function RepoDeepDive() {
                         <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" style={{ display: "inline-block", verticalAlign: "middle" }}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                         Top contributors
                       </span>
-                      <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                      <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
                         by commit count
                       </span>
                     </div>
@@ -550,7 +550,7 @@ export default function RepoDeepDive() {
                         >
                           <img src={c.avatar_url} alt={c.login} style={{ width: "20px", height: "20px", borderRadius: "50%" }} />
                           <span style={{ fontSize: "12px", color: "var(--text-secondary)", fontWeight: 500 }}>{c.login}</span>
-                          <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>{c.contributions} commits</span>
+                          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>{c.contributions} commits</span>
                         </a>
                       ))}
                     </div>
@@ -624,14 +624,14 @@ export default function RepoDeepDive() {
                       let cls = "th-mono";
                       if (["FORKS", "CONTRIBUTORS", "OPEN ISSUES"].includes(h)) cls += " col-hide-mobile";
                       if (h === "RELEASES") cls += " col-hide-tablet";
-                      return <th key={h} className={cls} style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "11px", fontWeight: 600 }}>{h}</th>;
+                      return <th key={h} className={cls} style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "12px", fontWeight: 600 }}>{h}</th>;
                     })}
                   </tr>
                 </thead>
                 <tbody>
                   {dailyMetrics.slice(-7).reverse().map((m) => (
                     <tr key={m.date} className="tr-cyber" style={{ borderBottom: "1px solid var(--border)" }}>
-                      <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-muted)" }}>{m.date}</td>
+                      <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)" }}>{m.date}</td>
                       <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>{m.stars.toLocaleString()}</td>
                       <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", color: m.daily_star_delta > 0 ? "var(--accent-green)" : "var(--text-muted)" }}>
                         {m.daily_star_delta > 0 ? `+${m.daily_star_delta}` : m.daily_star_delta}

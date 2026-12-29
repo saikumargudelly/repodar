@@ -61,7 +61,7 @@ export function SocialMentionsFeed({ mentions }: SocialMentionsFeedProps) {
                 >
                   {m.post_title || "(no title)"}
                 </a>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
                   {platformLabel(m.platform, m.subreddit)} · {m.upvotes} pts · {m.posted_at.slice(0, 10)}
                 </span>
               </div>

@@ -213,8 +213,7 @@ export function ModernPRChart({ data, period }: ModernPRChartProps) {
           transform: translateX(4px);
         }
         .pr-row:hover .bullet-dot {
-          transform: scale(1.3);
-          box-shadow: 0 0 8px currentColor;
+          transform: scale(1.2);
         }
         .pr-row .bullet-dot {
           transition: transform 0.2s ease, box-shadow 0.2s ease;

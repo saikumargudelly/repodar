@@ -209,12 +209,12 @@ function LeaderboardAndNetworkContent() {
   // Styled shared headers/elements
   const TH_STYLE: React.CSSProperties = {
     fontFamily: "var(--font-mono)",
-    fontSize: "9px",
-    letterSpacing: "0.07em",
+    fontSize: "12px",
+    letterSpacing: "0.04em",
     color: C.textMuted,
     padding: "8px 12px",
     textAlign: "left",
-    fontWeight: 600,
+    fontWeight: 500,
     borderBottom: `1px solid ${C.border}`,
     whiteSpace: "nowrap",
     position: "sticky",
@@ -224,15 +224,16 @@ function LeaderboardAndNetworkContent() {
   };
 
   const TD_STYLE: React.CSSProperties = {
-    padding: "10px 12px",
+    padding: "12px",
     borderBottom: `1px solid ${C.border}`,
     verticalAlign: "middle",
   };
 
   return (
-    <div className="page-root page-fade-in" style={{ background: C.bg, minHeight: "100vh", color: C.text }}>
-      {/* ─── Header ────────────────────────────────────────────── */}
-      <div className="leaderboard-header-row">
+    <div className="page-root page-fade-in" style={{ background: C.bg, minHeight: "100vh", color: C.text, gap: "24px" }}>
+      {/* ─── Header + Tabs Group (tight within-group spacing: 12px) ─── */}
+      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div className="leaderboard-header-row">
         <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
           <h1 className="page-title">
             Leaderboard & contributor network
@@ -242,11 +243,11 @@ function LeaderboardAndNetworkContent() {
             alignItems: "center",
             gap: "6px",
             fontFamily: "var(--font-mono)",
-            fontSize: "11px",
+            fontSize: "12px",
             background: C.bgCard,
             border: `1px solid ${C.border}`,
-            padding: "2px 10px",
-            borderRadius: "12px",
+            padding: "2px 8px",
+            borderRadius: "4px",
             color: C.textSub
           }}>
             <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: C.green }} />
@@ -299,14 +300,14 @@ function LeaderboardAndNetworkContent() {
       </div>
 
       {/* ─── Tab Bar ───────────────────────────────────────────── */}
-      <div style={{ display: "flex", borderBottom: `1px solid ${C.border}`, marginBottom: "20px" }}>
+      <div style={{ display: "flex", borderBottom: `1px solid ${C.border}` }}>
         <button
           onClick={() => setActiveTab("leaderboard")}
           style={{
             display: "flex",
             alignItems: "center",
             gap: "8px",
-            padding: "10px 20px",
+            padding: "8px 16px",
             fontFamily: "var(--font-sans)",
             fontSize: "13px",
             fontWeight: activeTab === "leaderboard" ? 700 : 400,
@@ -337,7 +338,7 @@ function LeaderboardAndNetworkContent() {
             display: "flex",
             alignItems: "center",
             gap: "8px",
-            padding: "10px 20px",
+            padding: "8px 16px",
             fontFamily: "var(--font-sans)",
             fontSize: "13px",
             fontWeight: activeTab === "network" ? 700 : 400,
@@ -361,24 +362,25 @@ function LeaderboardAndNetworkContent() {
           Contributor network
         </button>
       </div>
+      </div>
 
       {/* ═════════════════════════════════════════════════════════
           TAB 1: LEADERBOARD
          ═════════════════════════════════════════════════════════ */}
       {activeTab === "leaderboard" && (
-        <div>
-          {/* Metric cards */}
-          <div className="radar-summary-grid" style={{ marginBottom: "20px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          {/* Metric cards — focal hierarchy (1.4fr primary KPI + 3 supporting) */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", alignItems: "stretch" }}>
+            <div className="kpi-card" style={{ borderColor: "rgba(63, 185, 80, 0.25)", background: "rgba(63, 185, 80, 0.03)" }}>
+              <div className="kpi-label">TOTAL STAR GAIN ({period.toUpperCase()})</div>
+              <div className="kpi-value" style={{ color: C.green }}>
+                +{totalStarGain.toLocaleString("en-US")}
+              </div>
+            </div>
             <div className="kpi-card">
               <div className="kpi-label">REPOS RANKED</div>
               <div className="kpi-value" style={{ color: C.text }}>
                 {leaderboardRows.length}
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">TOP STAR GAIN (7D)</div>
-              <div className="kpi-value" style={{ color: C.green }}>
-                +{totalStarGain.toLocaleString()}
               </div>
             </div>
             <div className="kpi-card">
@@ -395,35 +397,57 @@ function LeaderboardAndNetworkContent() {
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="panel leaderboard-controls-panel" style={{ padding: "10px 16px", marginBottom: "16px", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            {/* View selectors */}
-            <div className="leaderboard-scroll-wrapper" style={{ display: "flex", gap: "6px" }}>
+          {/* Controls — single-row nested segmented toolbar (web.md #2, #19) */}
+          <div
+            className="leaderboard-controls-panel"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+              flexWrap: "wrap",
+            }}
+          >
+            {/* Left: Nested segmented Sort control (8px outer - 2px pad = 6px inner) */}
+            <div
+              role="group"
+              aria-label="Sort leaderboard"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "2px",
+                padding: "2px",
+                borderRadius: "8px",
+                background: C.bgCard,
+                border: `1px solid ${C.border}`,
+              }}
+            >
               {(["trending", "top_score", "sustainable"] as LeaderboardView[]).map((v) => {
                 const labels: Record<LeaderboardView, string> = {
                   trending: "Star gain",
                   top_score: "Trend score",
-                  sustainable: "Sustainability",
+                  sustainable: "Health",
                 };
                 const active = view === v;
                 return (
                   <button
                     key={v}
+                    type="button"
                     onClick={() => setView(v)}
                     style={{
                       fontFamily: "var(--font-sans)",
                       fontSize: "12px",
-                      fontWeight: 600,
-                      color: active ? C.text : C.textSub,
+                      fontWeight: active ? 600 : 500,
+                      color: active ? C.text : C.textMuted,
                       background: active ? C.bgHover : "transparent",
-                      border: `1px solid ${active ? C.textSub : C.border}`,
-                      borderRadius: "16px",
-                      padding: "5px 12px",
+                      border: active ? "1px solid rgba(255,255,255,0.08)" : "1px solid transparent",
+                      borderRadius: "6px",
+                      padding: "4px 12px",
+                      height: "30px",
                       cursor: "pointer",
-                      transition: "background 0.15s, border-color 0.15s",
+                      whiteSpace: "nowrap",
+                      transition: "background 0.12s ease, color 0.12s ease",
                     }}
-                    onMouseEnter={(e) => { if (!active) e.currentTarget.style.borderColor = C.textSub; }}
-                    onMouseLeave={(e) => { if (!active) e.currentTarget.style.borderColor = C.border; }}
                   >
                     {labels[v]}
                   </button>
@@ -431,75 +455,117 @@ function LeaderboardAndNetworkContent() {
               })}
             </div>
 
+            {/* Right: Category dropdown + Nested segmented Window control */}
             {view !== "sustainable" && (
-              <>
-                <span className="col-hide-mobile" style={{ width: "1px", height: "18px", background: C.border, margin: "0 6px" }} />
-                <div className="leaderboard-scroll-wrapper" style={{ display: "flex", gap: "6px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <div style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+                  <label
+                    htmlFor="lb-vertical"
+                    style={{
+                      position: "absolute",
+                      left: "12px",
+                      fontSize: "12px",
+                      color: C.textMuted,
+                      pointerEvents: "none",
+                      userSelect: "none",
+                    }}
+                  >
+                    Category:
+                  </label>
+                  <select
+                    id="lb-vertical"
+                    value={vertical}
+                    onChange={(e) => setVertical(e.target.value)}
+                    style={{
+                      height: "36px",
+                      appearance: "none",
+                      WebkitAppearance: "none",
+                      background: C.bgCard,
+                      border: `1px solid ${C.border}`,
+                      borderRadius: "8px",
+                      paddingLeft: "72px",
+                      paddingRight: "28px",
+                      fontSize: "12px",
+                      color: C.text,
+                      fontFamily: "var(--font-sans)",
+                      fontWeight: 500,
+                      cursor: "pointer",
+                      outline: "none",
+                    }}
+                  >
+                    {[
+                      { key: "all", label: "All" },
+                      { key: "ai_ml", label: "AI / ML" },
+                      { key: "devtools", label: "DevTools" },
+                      { key: "data_infra", label: "Data & Infra" },
+                      { key: "security", label: "Security" },
+                      { key: "oss_tools", label: "OSS Tools" },
+                      { key: "web_mobile", label: "Web & Mobile" },
+                      { key: "blockchain", label: "Blockchain" },
+                    ].map((v) => (
+                      <option key={v.key} value={v.key} style={{ background: C.bgCard, color: C.text }}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke={C.textMuted}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    style={{ position: "absolute", right: "8px", pointerEvents: "none" }}
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Time window"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "2px",
+                    padding: "2px",
+                    borderRadius: "8px",
+                    background: C.bgCard,
+                    border: `1px solid ${C.border}`,
+                  }}
+                >
                   {(["7d", "30d", "90d"] as Period[]).map((p) => {
-                    const labels: Record<string, string> = { "7d": "7 days", "30d": "30 days", "90d": "90 days" };
                     const active = period === p;
                     return (
                       <button
                         key={p}
+                        type="button"
                         onClick={() => setPeriod(p)}
                         style={{
-                          fontFamily: "var(--font-sans)",
+                          fontFamily: "var(--font-mono)",
+                          fontVariantNumeric: "tabular-nums",
                           fontSize: "12px",
-                          fontWeight: 600,
-                          color: active ? C.text : C.textSub,
+                          fontWeight: active ? 600 : 500,
+                          color: active ? C.text : C.textMuted,
                           background: active ? C.bgHover : "transparent",
-                          border: `1px solid ${active ? C.textSub : C.border}`,
-                          borderRadius: "16px",
-                          padding: "5px 12px",
+                          border: active ? "1px solid rgba(255,255,255,0.08)" : "1px solid transparent",
+                          borderRadius: "6px",
+                          padding: "4px 10px",
+                          height: "30px",
                           cursor: "pointer",
-                          transition: "background 0.15s, border-color 0.15s",
+                          whiteSpace: "nowrap",
+                          transition: "background 0.12s ease, color 0.12s ease",
                         }}
-                        onMouseEnter={(e) => { if (!active) e.currentTarget.style.borderColor = C.textSub; }}
-                        onMouseLeave={(e) => { if (!active) e.currentTarget.style.borderColor = C.border; }}
                       >
-                        {labels[p]}
+                        {p.toUpperCase()}
                       </button>
                     );
                   })}
                 </div>
-                <span className="col-hide-mobile" style={{ width: "1px", height: "18px", background: C.border, margin: "0 6px" }} />
-                <div className="leaderboard-scroll-wrapper" style={{ display: "flex", gap: "6px" }}>
-                  {[
-                    { key: "all", label: "All" },
-                    { key: "ai_ml", label: "AI / ML" },
-                    { key: "devtools", label: "DevTools" },
-                    { key: "data_infra", label: "Data & Infra" },
-                    { key: "security", label: "Security" },
-                    { key: "oss_tools", label: "OSS Tools" },
-                    { key: "web_mobile", label: "Web & Mobile" },
-                    { key: "blockchain", label: "Blockchain" },
-                  ].map((v) => {
-                    const active = vertical === v.key;
-                    return (
-                      <button
-                        key={v.key}
-                        onClick={() => setVertical(v.key)}
-                        style={{
-                          fontFamily: "var(--font-sans)",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          color: active ? C.text : C.textSub,
-                          background: active ? C.bgHover : "transparent",
-                          border: `1px solid ${active ? C.textSub : C.border}`,
-                          borderRadius: "16px",
-                          padding: "5px 12px",
-                          cursor: "pointer",
-                          transition: "background 0.15s, border-color 0.15s",
-                        }}
-                        onMouseEnter={(e) => { if (!active) e.currentTarget.style.borderColor = C.textSub; }}
-                        onMouseLeave={(e) => { if (!active) e.currentTarget.style.borderColor = C.border; }}
-                      >
-                        {v.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
+              </div>
             )}
           </div>
 
@@ -529,19 +595,21 @@ function LeaderboardAndNetworkContent() {
                         style={{ borderBottom: `1px solid ${C.border}`, cursor: "pointer" }}
                         onClick={() => router.push(`/repo/${row.owner}/${row.name}`)}
                       >
-                        <td style={{ ...TD_STYLE, fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "11px" }}>
+                        <td style={{ ...TD_STYLE, fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "12px" }}>
                           {idx + 1}
                         </td>
                         <td className="leaderboard-repo-cell" style={TD_STYLE}>
-                          <div style={{ fontFamily: "var(--font-mono)", fontSize: "13px", fontWeight: 700, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            <span style={{ fontWeight: 400, color: C.textMuted }}>{row.owner}/</span>{row.name}
+                          <div style={{ fontFamily: "var(--font-mono)", fontSize: "13px", fontWeight: 600, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            <a href={`/repo/${row.owner}/${row.name}`} style={{ color: "inherit", textDecoration: "none" }} onClick={(e) => e.stopPropagation()}>
+                              <span style={{ fontWeight: 400, color: C.textMuted }}>{row.owner}/</span>{row.name}
+                            </a>
                           </div>
-                          <div style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textMuted, marginTop: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {row.category} · {formatCompactNumber(row.stars)} st
+                          <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textMuted, marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {row.category}{row.stars > 0 ? ` · ${formatCompactNumber(row.stars)} ★` : ""}
                           </div>
                         </td>
-                        <td style={{ ...TD_STYLE, textAlign: "right", fontFamily: "var(--font-mono)", fontWeight: 700, color: C.green }}>
-                          +{row.star_gain?.toLocaleString() ?? "0"}
+                        <td style={{ ...TD_STYLE, textAlign: "right", fontFamily: "var(--font-mono)", fontWeight: 600, color: C.green }}>
+                          +{row.star_gain?.toLocaleString("en-US") ?? "0"}
                         </td>
                         <td className="col-hide-mobile" style={{ ...TD_STYLE, textAlign: "right", fontFamily: "var(--font-mono)", color: C.text }}>
                           {row.trend_score?.toFixed(4) ?? "—"}
@@ -557,7 +625,7 @@ function LeaderboardAndNetworkContent() {
                   })}
                   {leaderboardRows.length === 0 && (
                     <tr>
-                      <td colSpan={6} style={{ padding: "40px", textAlign: "center", fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "11px" }}>
+                      <td colSpan={6} style={{ padding: "40px", textAlign: "center", fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "12px" }}>
                         // NO REPOS FOUND MATCHING CRITERIA
                       </td>
                     </tr>
@@ -740,7 +808,7 @@ function LeaderboardAndNetworkContent() {
                         }}
                         onClick={() => setSelectedLogin(selectedLogin === c.login ? null : c.login)}
                       >
-                        <td style={{ ...TD_STYLE, fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "11px" }}>
+                        <td style={{ ...TD_STYLE, fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "12px" }}>
                           {idx + 1}
                         </td>
                         <td style={TD_STYLE}>
@@ -755,7 +823,7 @@ function LeaderboardAndNetworkContent() {
                               <div style={{
                                 width: "24px", height: "24px", borderRadius: "50%",
                                 background: getAvatarBg(c.login), display: "flex", alignItems: "center",
-                                justifyContent: "center", fontFamily: "var(--font-mono)", fontSize: "10px",
+                                justifyContent: "center", fontFamily: "var(--font-mono)", fontSize: "12px",
                                 border: `1px solid ${C.border}`, color: C.text
                               }}>
                                 {getAvatarInitials(c.login)}
@@ -775,12 +843,12 @@ function LeaderboardAndNetworkContent() {
                         <td className="col-hide-mobile" style={TD_STYLE}>
                           <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
                             {c.repos.slice(0, 3).map((r, rIdx) => (
-                              <span key={`${c.login}-${r.repo_id}-${rIdx}`} className="cyber-tag" style={{ fontSize: "10px" }}>
+                              <span key={`${c.login}-${r.repo_id}-${rIdx}`} className="cyber-tag" style={{ fontSize: "12px" }}>
                                 {r.name}
                               </span>
                             ))}
                             {c.repos.length > 3 && (
-                              <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textMuted, padding: "2px 4px" }}>
+                              <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textMuted, padding: "2px 4px" }}>
                                 +{c.repos.length - 3}
                               </span>
                             )}
@@ -790,7 +858,7 @@ function LeaderboardAndNetworkContent() {
                     ))}
                     {filteredContributors.length === 0 && (
                       <tr>
-                        <td colSpan={5} style={{ padding: "40px", textAlign: "center", fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "11px" }}>
+                        <td colSpan={5} style={{ padding: "40px", textAlign: "center", fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "12px" }}>
                           // NO CROSS-REPO CONTRIBUTORS MATCHED
                         </td>
                       </tr>
@@ -824,7 +892,7 @@ function LeaderboardAndNetworkContent() {
                     <div style={{ fontFamily: "var(--font-mono)", fontSize: "14px", fontWeight: 700, color: C.text }}>
                       {selectedContrib.login}
                     </div>
-                    <div style={{ fontFamily: "var(--font-sans)", fontSize: "11px", color: C.textSub }}>
+                    <div style={{ fontFamily: "var(--font-sans)", fontSize: "12px", color: C.textSub }}>
                       Active in {selectedContrib.repo_count} repositories · {selectedContrib.total_contributions.toLocaleString()} commits
                     </div>
                   </div>
@@ -833,7 +901,7 @@ function LeaderboardAndNetworkContent() {
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
-                      fontFamily: "var(--font-sans)", fontSize: "11px", fontWeight: 600, color: C.text,
+                      fontFamily: "var(--font-sans)", fontSize: "12px", fontWeight: 600, color: C.text,
                       background: C.bgHover, border: `1px solid ${C.border}`, borderRadius: "4px",
                       padding: "4px 8px", textDecoration: "none"
                     }}
@@ -865,15 +933,15 @@ function LeaderboardAndNetworkContent() {
                           <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 700, color: C.text }}>
                             {r.owner}/{r.name}
                           </span>
-                          <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textSub }}>
+                          <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textSub }}>
                             {r.contributions.toLocaleString()} commits
                           </span>
                         </div>
-                        <div style={{ display: "flex", gap: "8px", alignItems: "center", fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textMuted }}>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center", fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textMuted }}>
                           <span>★ {r.stars?.toLocaleString() ?? "—"}</span>
                           <span>score: {r.trend_score?.toFixed(4) ?? "—"}</span>
                           {r.primary_language && <span>{r.primary_language}</span>}
-                          <span className="cyber-tag" style={{ fontSize: "9px" }}>{r.category.replace(/_/g, " ")}</span>
+                          <span className="cyber-tag" style={{ fontSize: "12px" }}>{r.category.replace(/_/g, " ")}</span>
                         </div>
                       </div>
                     ))}

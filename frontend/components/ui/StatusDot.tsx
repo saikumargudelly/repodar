@@ -24,20 +24,19 @@ export interface StatusDotProps {
   style?: React.CSSProperties;
 }
 
-const CONFIG: Record<string, { dot: string; text: string; color: string }> = {
-  GREEN:    { dot: "var(--accent-green)",  text: "Healthy",  color: "var(--accent-green)"  },
-  YELLOW:   { dot: "var(--accent-yellow)", text: "Caution",  color: "var(--accent-yellow)" },
-  RED:      { dot: "var(--accent-red)",    text: "Critical", color: "var(--accent-red)"    },
+const CONFIG: Record<string, { dot: string; symbol: string; text: string; color: string }> = {
+  GREEN:    { dot: "var(--accent-green)",  symbol: "✓", text: "Healthy",  color: "var(--accent-green)"  },
+  YELLOW:   { dot: "var(--accent-yellow)", symbol: "▲", text: "Caution",  color: "var(--accent-yellow)" },
+  RED:      { dot: "var(--accent-red)",    symbol: "✕", text: "Critical", color: "var(--accent-red)"    },
   // Legacy aliases
-  HEALTHY:  { dot: "var(--accent-green)",  text: "Healthy",  color: "var(--accent-green)"  },
-  CAUTION:  { dot: "var(--accent-yellow)", text: "Caution",  color: "var(--accent-yellow)" },
-  CRITICAL: { dot: "var(--accent-red)",    text: "Critical", color: "var(--accent-red)"    },
-  LOW:      { dot: "var(--accent-red)",    text: "Critical", color: "var(--accent-red)"    },
-  // ANBU was a legacy NinjaRankPill tier — treated as Healthy
-  ANBU:     { dot: "var(--accent-green)",  text: "Healthy",  color: "var(--accent-green)"  },
+  HEALTHY:  { dot: "var(--accent-green)",  symbol: "✓", text: "Healthy",  color: "var(--accent-green)"  },
+  CAUTION:  { dot: "var(--accent-yellow)", symbol: "▲", text: "Caution",  color: "var(--accent-yellow)" },
+  CRITICAL: { dot: "var(--accent-red)",    symbol: "✕", text: "Critical", color: "var(--accent-red)"    },
+  LOW:      { dot: "var(--accent-red)",    symbol: "✕", text: "Critical", color: "var(--accent-red)"    },
+  ANBU:     { dot: "var(--accent-green)",  symbol: "✓", text: "Healthy",  color: "var(--accent-green)"  },
 };
 
-const FALLBACK = { dot: "var(--text-muted)", text: "Unknown", color: "var(--text-muted)" };
+const FALLBACK = { dot: "var(--text-muted)", symbol: "·", text: "Unknown", color: "var(--text-muted)" };
 
 export function StatusDot({
   label,
@@ -49,18 +48,15 @@ export function StatusDot({
   const key = (label ?? "").toUpperCase().trim();
   const cfg = CONFIG[key] ?? FALLBACK;
 
-  const fontSize = size === "sm" ? "10px" : "12px";
-  const dotSize  = size === "sm" ? "5px"  : "6px";
-
   return (
     <span
       className={className}
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: "5px",
+        gap: "4px",
         fontFamily: "var(--font-sans)",
-        fontSize,
+        fontSize: "12px",
         fontWeight: 500,
         color: cfg.color,
         whiteSpace: "nowrap",
@@ -68,16 +64,9 @@ export function StatusDot({
       }}
     >
       {!textOnly && (
-        <span
-          style={{
-            display: "inline-block",
-            width: dotSize,
-            height: dotSize,
-            borderRadius: "50%",
-            background: cfg.dot,
-            flexShrink: 0,
-          }}
-        />
+        <span aria-hidden="true" style={{ fontSize: size === "sm" ? "12px" : "12px", lineHeight: 1 }}>
+          {cfg.symbol}
+        </span>
       )}
       {cfg.text}
     </span>

@@ -21,7 +21,8 @@ export default function WeeklyIndexPage() {
           fontSize: "14px",
           color: "var(--text-secondary)",
           lineHeight: "1.6",
-          marginTop: "10px",
+          marginTop: "12px",
+          maxWidth: "680px",
         }}>
           Our automated intelligence engine compiles a snapshot of the top-25 open-source AI and machine learning repositories every Monday.
           Explore the archive of weekly editions containing detailed community health scoring, star velocities, and breakout trend commentary.
@@ -43,7 +44,7 @@ export default function WeeklyIndexPage() {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "12px" }}>
-          {snapshots.map((s) => (
+          {snapshots.filter((s) => s.repo_count > 0).map((s) => (
             <Link
               key={s.week_id}
               href={`/weekly/${s.week_id}`}
@@ -73,7 +74,7 @@ export default function WeeklyIndexPage() {
                     </span>
                     <span style={{
                       fontFamily: "var(--font-mono)",
-                      fontSize: "11px",
+                      fontSize: "12px",
                       color: "var(--text-muted)",
                       background: "rgba(255,255,255,0.05)",
                       padding: "2px 6px",
@@ -85,7 +86,7 @@ export default function WeeklyIndexPage() {
                   
                   <span style={{
                     fontFamily: "var(--font-mono)",
-                    fontSize: "11px",
+                    fontSize: "12px",
                     color: "var(--text-muted)",
                     display: "inline-flex",
                     alignItems: "center",

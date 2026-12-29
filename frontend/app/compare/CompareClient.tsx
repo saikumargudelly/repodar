@@ -39,7 +39,7 @@ function Spinner({ label }: { label?: string }) {
         animation: "spin 0.9s linear infinite",
       }} />
       {label && (
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: C.textSub, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+        <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textSub, letterSpacing: "0.08em", textTransform: "uppercase" }}>
           {label}
         </span>
       )}
@@ -102,7 +102,7 @@ function MetricRow({
 
   return (
     <tr className="tr-cyber" style={{ borderBottom: `1px solid ${C.border}` }}>
-      <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textSub, letterSpacing: "0.06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>
+      <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textSub, letterSpacing: "0.06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>
         {label}
       </td>
       {vals.map((v, i) => {
@@ -112,7 +112,7 @@ function MetricRow({
           <td key={i} style={{ padding: "10px 16px", textAlign: "center", fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: isMax ? 700 : 400, color: isMax ? activeColor : C.textSub }}>
             {v !== null ? fmt(v) : "—"}
             {isMax && (
-              <span style={{ display: "inline-block", marginLeft: "4px", fontSize: "9px", color: activeColor }}>▲</span>
+              <span style={{ display: "inline-block", marginLeft: "4px", fontSize: "12px", color: activeColor }}>▲</span>
             )}
           </td>
         );
@@ -129,7 +129,7 @@ function RepoChip({ id, color, onRemove }: { id: string; color: string; onRemove
       border: `1px solid ${color}44`,
       borderRadius: "6px",
       padding: "5px 10px",
-      fontSize: "11px",
+      fontSize: "12px",
       color, fontFamily: "var(--font-mono)", fontWeight: 600,
     }}>
       <span style={{ width: "6px", height: "6px", background: color, borderRadius: "50%", flexShrink: 0 }} />
@@ -210,7 +210,7 @@ function DarkLegend({ payload }: { payload?: Array<{ color: string; value: strin
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "center", padding: "8px 0 0" }}>
       {payload.map((entry, i) => (
-        <div key={i} style={{ display: "flex", alignItems: "center", gap: "6px", fontFamily: "var(--font-mono)", fontSize: "10px", color: entry.color, letterSpacing: "0.04em" }}>
+        <div key={i} style={{ display: "flex", alignItems: "center", gap: "6px", fontFamily: "var(--font-mono)", fontSize: "12px", color: entry.color, letterSpacing: "0.04em" }}>
           <span style={{ width: "10px", height: "2px", background: entry.color, display: "inline-block", borderRadius: "1px" }} />
           {entry.value}
         </div>
@@ -319,7 +319,7 @@ function ComparePageInner() {
   return (
     <div className="page-root page-fade-in" style={{ background: C.bg, minHeight: "100vh", color: C.text }}>
       {/* Header */}
-      <div style={{ marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <div className="page-eyebrow">Side-by-side analysis — select up to 5 repos</div>
           <h1 className="page-title">Repo Comparison</h1>
@@ -328,7 +328,7 @@ function ComparePageInner() {
       </div>
 
       {/* Add repos panel */}
-      <div className="panel" style={{ display: "flex", flexDirection: "column", gap: "14px", padding: "18px 20px", marginBottom: "20px" }}>
+      <div className="panel" style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "16px" }}>
         {ids.length > 0 && (
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             {ids.map((id, i) => (
@@ -344,14 +344,13 @@ function ComparePageInner() {
 
         {ids.length < 5 && <AddRepoBox onAdd={addRepo} />}
 
-        {ids.length < 2 && (
-          <div style={{ fontFamily: "var(--font-mono)", color: C.textMuted, fontSize: "11px" }}>
-            // Add at least 2 repos to start comparing · e.g. <span style={{ color: C.text }}>langchain-ai/langchain</span>
-          </div>
-        )}
-
-        <div style={{ display: "flex", justifyContent: "flex-end", fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textMuted, letterSpacing: "0.06em" }}>
-          {ids.length}/5 REPOS
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textMuted }}>
+          <span>
+            {ids.length < 2
+              ? <>Add at least 2 repos · e.g. <span style={{ color: C.text }}>langchain-ai/langchain</span></>
+              : "Ready to compare side-by-side"}
+          </span>
+          <span style={{ fontVariantNumeric: "tabular-nums", letterSpacing: "0.04em" }}>{ids.length}/5 REPOS</span>
         </div>
       </div>
 
@@ -376,7 +375,7 @@ function ComparePageInner() {
                   <span style={{ color: C.text }}>◈</span>
                   STAR HISTORY
                 </span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textMuted, letterSpacing: "0.06em" }}>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textMuted, letterSpacing: "0.06em" }}>
                   60 days
                 </span>
               </div>
@@ -386,12 +385,12 @@ function ComparePageInner() {
                     <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
                     <XAxis
                       dataKey="date"
-                      tick={{ fontSize: 10, fill: C.textMuted, fontFamily: "var(--font-mono)" }}
+                      tick={{ fontSize: 12, fill: C.textMuted, fontFamily: "var(--font-mono)" }}
                       tickFormatter={(v) => v.slice(5)}
                       stroke={C.border}
                     />
                     <YAxis
-                      tick={{ fontSize: 10, fill: C.textMuted, fontFamily: "var(--font-mono)" }}
+                      tick={{ fontSize: 12, fill: C.textMuted, fontFamily: "var(--font-mono)" }}
                       width={52}
                       stroke={C.border}
                       tickFormatter={(v: any) => typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)) : String(v)}
@@ -431,7 +430,7 @@ function ComparePageInner() {
                 <span style={{ color: C.text }}>▲</span>
                 SCORE RADAR
               </span>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textMuted, letterSpacing: "0.04em" }}>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textMuted, letterSpacing: "0.04em" }}>
                 All axes normalised 0–100 relative to set
               </span>
             </div>
@@ -478,7 +477,7 @@ function ComparePageInner() {
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "500px" }}>
                 <thead>
                   <tr style={{ background: C.bgCard }}>
-                    <th className="th-mono" style={{ width: "180px", borderBottom: `1px solid ${C.border}`, color: C.textMuted, fontSize: "10px", padding: "12px 16px", textAlign: "left", letterSpacing: "0.06em" }}>
+                    <th className="th-mono" style={{ width: "180px", borderBottom: `1px solid ${C.border}`, color: C.textMuted, fontSize: "12px", padding: "12px 16px", textAlign: "left", letterSpacing: "0.06em" }}>
                       METRIC
                     </th>
                     {repos.map((r, i) => {
@@ -486,7 +485,7 @@ function ComparePageInner() {
                       return (
                         <th key={r.repo_id} style={{
                           padding: "12px 16px", textAlign: "center",
-                          fontFamily: "var(--font-mono)", fontSize: "11px",
+                          fontFamily: "var(--font-mono)", fontSize: "12px",
                           fontWeight: 700, color: activeColor,
                           letterSpacing: "0.04em", borderBottom: `1px solid ${C.border}`,
                         }}>
@@ -494,7 +493,7 @@ function ComparePageInner() {
                             <span style={{ display: "inline-block", width: "8px", height: "8px", background: activeColor, borderRadius: "50%" }} />
                             {r.owner}/{r.name}
                             {r.is_tracked && (
-                              <span style={{ fontSize: "9px", fontWeight: 400, color: C.green, letterSpacing: "0.06em" }}>
+                              <span style={{ fontSize: "12px", fontWeight: 400, color: C.green, letterSpacing: "0.06em" }}>
                                 ◈ TRACKED
                               </span>
                             )}
@@ -517,7 +516,7 @@ function ComparePageInner() {
                   <MetricRow label="Issue Close Rate" repos={repos} accessor={(r) => r.issue_close_rate} fmt={(v) => `${(v * 100).toFixed(0)}%`} />
 
                   <tr style={{ borderBottom: `1px solid ${C.border}` }}>
-                    <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textSub, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                    <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textSub, letterSpacing: "0.06em", textTransform: "uppercase" }}>
                       Health Label
                     </td>
                     {repos.map((r, i) => (
@@ -528,7 +527,7 @@ function ComparePageInner() {
                   </tr>
 
                   <tr>
-                    <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "10px", color: C.textSub, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                    <td style={{ padding: "10px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textSub, letterSpacing: "0.06em", textTransform: "uppercase" }}>
                       Language
                     </td>
                     {repos.map((r, i) => (
@@ -543,7 +542,7 @@ function ComparePageInner() {
           </div>
 
           <div className="panel" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 20px", flexWrap: "wrap", gap: "10px" }}>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: C.textMuted, letterSpacing: "0.06em" }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: C.textMuted, letterSpacing: "0.06em" }}>
               // SHARE THIS COMPARISON
             </span>
             <ShareActions ids={ids} />

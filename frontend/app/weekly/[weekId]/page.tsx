@@ -32,10 +32,10 @@ function generateInsightCommentary(repo: any) {
 
   const healthText =
     label === "GREEN"
-      ? ` Jonin-tier health reflects robust maintenance, active issue resolution, and production-safe integration.`
+      ? ` Healthy-tier status reflects robust maintenance, active issue resolution, and production-safe integration.`
       : label === "YELLOW"
-      ? ` Chunin-tier health warrants monitoring — PR delays or contributor flux have been detected.`
-      : ` Genin-tier health flags maintenance risk; high issue-to-close ratios despite trending velocity.`;
+      ? ` Caution-tier status warrants monitoring — PR delays or contributor flux have been detected.`
+      : ` Critical-tier status flags maintenance risk; high issue-to-close ratios despite trending velocity.`;
 
   return `${name} is ${velocityText}.${accelText}${healthText}`;
 }
@@ -44,9 +44,9 @@ function generateInsightCommentary(repo: any) {
    Health helpers
 ───────────────────────────────────────────────────────────── */
 function healthLabel(label: string) {
-  if (label === "GREEN") return "Jonin";
-  if (label === "YELLOW") return "Chunin";
-  return "Genin";
+  if (label === "GREEN") return "Healthy";
+  if (label === "YELLOW") return "Caution";
+  return "Critical";
 }
 function healthColor(label: string) {
   if (label === "GREEN") return "#3fb950";
@@ -254,7 +254,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
 
   const handleCopyPromoText = async () => {
     try {
-      const shareText = `📊 Repodar Weekly AI/ML Radar (Edition #${weekId}) is live!\n\nHere are this week's breakout open-source projects:\n1️⃣ ${featuredRepos[0] ? `${featuredRepos[0].owner}/${featuredRepos[0].name}` : ""}\n2️⃣ ${featuredRepos[1] ? `${featuredRepos[1].owner}/${featuredRepos[1].name}` : ""}\n3️⃣ ${featuredRepos[2] ? `${featuredRepos[2].owner}/${featuredRepos[2].name}` : ""}\n\nCheck out the full telemetry health indicators, language distributions, and growth acceleration metrics at: repodar.io/weekly/${weekId}\n\n#AI #ML #OpenSource #GitHub`;
+      const shareText = `📊 Repodar Weekly AI/ML Radar (Edition #${weekId}) is live!\n\nHere are this week's breakout open-source projects:\n1️⃣ ${featuredRepos[0] ? `${featuredRepos[0].owner}/${featuredRepos[0].name}` : ""}\n2️⃣ ${featuredRepos[1] ? `${featuredRepos[1].owner}/${featuredRepos[1].name}` : ""}\n3️⃣ ${featuredRepos[2] ? `${featuredRepos[2].owner}/${featuredRepos[2].name}` : ""}\n\nCheck out the full telemetry health indicators, language distributions, and growth acceleration metrics at: repodar.vercel.app/weekly/${weekId}\n\n#AI #ML #OpenSource #GitHub`;
       await navigator.clipboard.writeText(shareText);
       setCopiedText(true);
       setTimeout(() => setCopiedText(false), 2000);
@@ -342,8 +342,8 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
   };
 
   const renderSlideFooter = (index: number, total: number = 4) => (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #31302f", paddingTop: "12px", fontSize: "11px", color: "#8b949e", fontFamily: "monospace" }}>
-      <span>repodar.io · Repodar Intelligence System</span>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #31302f", paddingTop: "12px", fontSize: "12px", color: "#8b949e", fontFamily: "monospace" }}>
+      <span>repodar.vercel.app · Repodar Intelligence System</span>
       <span style={{ background: "rgba(0,240,255,0.1)", color: "#00f0ff", padding: "2px 8px", borderRadius: "4px", fontWeight: 700 }}>{index} / {total}</span>
     </div>
   );
@@ -355,12 +355,12 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
           <div style={{ width: "40px", height: "40px", borderRadius: "8px", background: "linear-gradient(135deg, #00f0ff 0%, #0072ff 100%)", display: "flex", alignItems: "center", justifyContent: "center", color: "#0a0d14", fontWeight: 800, fontSize: "18px" }}>R</div>
           <div>
             <div style={{ fontSize: "16px", fontWeight: 800, letterSpacing: "0.05em", color: "#ffffff" }}>REPODAR</div>
-            <div style={{ fontSize: "9px", fontFamily: "monospace", color: "#8b949e", letterSpacing: "0.1em" }}>INTELLIGENCE SYSTEM</div>
+            <div style={{ fontSize: "12px", fontFamily: "monospace", color: "#8b949e", letterSpacing: "0.1em" }}>INTELLIGENCE SYSTEM</div>
           </div>
         </div>
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-          <div style={{ border: "1px solid rgba(0,240,255,0.3)", background: "rgba(0,240,255,0.05)", color: "#00f0ff", padding: "4px 10px", borderRadius: "4px", fontSize: "11px", fontFamily: "monospace", fontWeight: 700 }}>WEEK {weekId}</div>
-          <div style={{ border: "1px solid #31302f", background: "rgba(255,255,255,0.02)", color: "#8b949e", padding: "4px 10px", borderRadius: "4px", fontSize: "11px", fontFamily: "monospace", fontWeight: 700 }}>{index}/{total}</div>
+          <div style={{ border: "1px solid rgba(0,240,255,0.3)", background: "rgba(0,240,255,0.05)", color: "#00f0ff", padding: "4px 10px", borderRadius: "4px", fontSize: "12px", fontFamily: "monospace", fontWeight: 700 }}>WEEK {weekId}</div>
+          <div style={{ border: "1px solid #31302f", background: "rgba(255,255,255,0.02)", color: "#8b949e", padding: "4px 10px", borderRadius: "4px", fontSize: "12px", fontFamily: "monospace", fontWeight: 700 }}>{index}/{total}</div>
         </div>
       </div>
       <div style={{ height: "2px", background: "linear-gradient(to right, #00f0ff, transparent)", marginTop: "16px", marginBottom: "24px" }} />
@@ -376,13 +376,13 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
             <span style={{ fontSize: "22px", fontWeight: 800, color: "#00f0ff", opacity: 0.6, fontFamily: "monospace" }}>#{String(rank).padStart(2, "0")}</span>
             <div style={{ fontSize: "19px", fontWeight: 700, color: "#fff" }}>{repo.owner}/<span style={{ color: "#00f0ff" }}>{repo.name}</span></div>
           </div>
-          <span style={{ fontSize: "11px", color: "#bac3cc", background: "rgba(255,255,255,0.05)", padding: "3px 8px", borderRadius: "4px" }}>{repo.category}</span>
+          <span style={{ fontSize: "12px", color: "#bac3cc", background: "rgba(255,255,255,0.05)", padding: "3px 8px", borderRadius: "4px" }}>{repo.category}</span>
         </div>
         <p style={{ fontSize: "13.5px", color: "#bac3cc", margin: 0, lineHeight: "1.5" }}>{repo.description || "No description available."}</p>
         <div style={{ display: "flex", gap: "24px", fontSize: "12px", color: "#bac3cc" }}>
           <span>★ <b>{repo.stars?.toLocaleString()}</b> total</span>
-          <span>⚡ <span style={{ color: "#d29922" }}>+{repo.star_velocity_7d?.toFixed(0)}/day</span></span>
-          <span>📈 <b>{repo.acceleration?.toFixed(1)}x</b> accel</span>
+          <span><span style={{ color: "#d29922" }}>+{Math.round(repo.star_velocity_7d ?? 0).toLocaleString("en-US")}/day</span></span>
+          <span><b>{repo.acceleration?.toFixed(1)}x</b> accel</span>
         </div>
         {showComment && (
           <div style={{ borderLeft: "3px solid #00f0ff", paddingLeft: "12px", fontSize: "12px", fontStyle: "italic", color: "#bac3cc", marginTop: "4px" }}>
@@ -455,7 +455,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
       margin: 6px 0 0;
     }
     .wd-pub-sub {
-      font-size: 9px;
+      font-size: 12px;
       letter-spacing: 0.22em;
       text-transform: uppercase;
       color: var(--text-muted);
@@ -465,7 +465,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 10.5px;
+      font-size: 12px;
       color: var(--text-muted);
       font-family: 'Inter', sans-serif;
       margin-top: 12px;
@@ -476,7 +476,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
       font-weight: 700;
       color: var(--text-secondary);
       letter-spacing: 0.06em;
-      font-size: 10px;
+      font-size: 12px;
       text-transform: uppercase;
       background: rgba(255,255,255,0.04);
       padding: 3px 10px;
@@ -486,7 +486,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
 
     /* ── Section label ── */
     .wd-section-label {
-      font-size: 9px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.22em;
       text-transform: uppercase;
@@ -520,7 +520,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-muted);
       font-family: 'Inter', sans-serif;
       border-top: 1px solid var(--border);
@@ -551,7 +551,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
       text-align: center;
     }
     .wd-stat-val { font-size: 20px; font-weight: 700; font-family: 'Inter', sans-serif; color: var(--text-primary); line-height: 1; }
-    .wd-stat-key { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-top: 4px; font-family: 'Inter', sans-serif; }
+    .wd-stat-key { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-top: 4px; font-family: 'Inter', sans-serif; }
 
     /* ── Main 2-col grid ── */
     .wd-grid { display: grid; grid-template-columns: 1fr; gap: 36px; }
@@ -560,7 +560,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
     /* ── Article cards ── */
     .wd-article { padding: 0 0 26px; border-bottom: 1px solid var(--border); }
     .wd-article:last-child { border-bottom: none; padding-bottom: 0; }
-    .wd-art-rank { font-size: 9px; font-weight: 700; letter-spacing: 0.15em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; font-family: 'Inter', sans-serif; }
+    .wd-art-rank { font-size: 12px; font-weight: 700; letter-spacing: 0.15em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; font-family: 'Inter', sans-serif; }
     .wd-art-headline {
       font-family: 'Playfair Display', Georgia, serif;
       font-size: clamp(16px, 2.4vw, 20px);
@@ -573,37 +573,37 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
       transition: opacity 0.15s;
     }
     .wd-art-headline:hover { opacity: 0.72; }
-    .wd-art-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 10.5px; color: var(--text-muted); font-family: 'Inter', sans-serif; margin-bottom: 10px; }
-    .wd-art-tag { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); padding: 1px 6px; border-radius: 2px; font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase; }
+    .wd-art-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-muted); font-family: 'Inter', sans-serif; margin-bottom: 10px; }
+    .wd-art-tag { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); padding: 1px 6px; border-radius: 2px; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; }
     .wd-art-body { font-size: 13.5px; line-height: 1.7; color: var(--text-secondary); font-family: 'Inter', sans-serif; margin: 0 0 10px; }
-    .wd-metrics { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; font-family: 'Inter', sans-serif; color: var(--text-muted); margin-bottom: 10px; }
+    .wd-metrics { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; font-family: 'Inter', sans-serif; color: var(--text-muted); margin-bottom: 10px; }
     .wd-metric-val { font-weight: 600; color: var(--text-secondary); }
     .wd-pullquote { border-left: 3px solid rgba(255,255,255,0.1); padding: 2px 14px; margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--text-muted); font-style: italic; font-family: 'Inter', sans-serif; }
     .wd-pullquote strong { font-style: normal; color: var(--text-secondary); font-weight: 600; }
-    .wd-gh-link { font-size: 10px; font-weight: 600; color: var(--text-muted); text-decoration: none; letter-spacing: 0.04em; font-family: 'Inter', sans-serif; transition: color 0.15s; white-space: nowrap; }
+    .wd-gh-link { font-size: 12px; font-weight: 600; color: var(--text-muted); text-decoration: none; letter-spacing: 0.04em; font-family: 'Inter', sans-serif; transition: color 0.15s; white-space: nowrap; }
     .wd-gh-link:hover { color: var(--text-primary); }
 
     /* ── Sidebar ── */
     .wd-sidebar { display: flex; flex-direction: column; gap: 0; }
     .wd-sb-block { border-top: 2px solid var(--text-muted); padding: 16px 0 20px; }
-    .wd-sb-title { font-size: 9px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-muted); font-family: 'Inter', sans-serif; margin: 0 0 14px; }
+    .wd-sb-title { font-size: 12px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-muted); font-family: 'Inter', sans-serif; margin: 0 0 14px; }
 
     /* Stat cells in sidebar */
     .wd-sb-stat { margin-bottom: 12px; }
     .wd-sb-stat-val { font-size: 22px; font-weight: 700; font-family: 'Inter', sans-serif; color: var(--text-primary); line-height: 1; }
-    .wd-sb-stat-key { font-size: 10px; color: var(--text-muted); margin-top: 3px; font-family: 'Inter', sans-serif; }
+    .wd-sb-stat-key { font-size: 12px; color: var(--text-muted); margin-top: 3px; font-family: 'Inter', sans-serif; }
 
     /* Breakout repo rows */
     .wd-sb-repo { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
     .wd-sb-repo:last-child { border-bottom: none; }
-    .wd-sb-rank { font-size: 10px; font-weight: 700; color: var(--text-muted); font-family: 'Inter', sans-serif; min-width: 18px; padding-top: 1px; }
+    .wd-sb-rank { font-size: 12px; font-weight: 700; color: var(--text-muted); font-family: 'Inter', sans-serif; min-width: 18px; padding-top: 1px; }
     .wd-sb-name { font-size: 12.5px; font-weight: 600; color: var(--text-primary); font-family: 'Inter', sans-serif; text-decoration: none; display: block; line-height: 1.3; transition: opacity 0.15s; }
     .wd-sb-name:hover { opacity: 0.7; }
-    .wd-sb-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; font-family: 'Inter', sans-serif; }
+    .wd-sb-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; font-family: 'Inter', sans-serif; }
 
     /* Language bar rows */
     .wd-lang-row { margin-bottom: 10px; }
-    .wd-lang-label { display: flex; justify-content: space-between; font-size: 11px; font-family: 'Inter', sans-serif; color: var(--text-secondary); margin-bottom: 4px; }
+    .wd-lang-label { display: flex; justify-content: space-between; font-size: 12px; font-family: 'Inter', sans-serif; color: var(--text-secondary); margin-bottom: 4px; }
     .wd-lang-bar-bg { height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; }
     .wd-lang-bar-fill { height: 100%; border-radius: 2px; background: linear-gradient(to right, #58a6ff, #1f6feb); }
 
@@ -624,20 +624,20 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
       margin-bottom: 10px;
     }
     .wd-watch-headline { font-size: 13px; font-weight: 700; color: var(--text-primary); font-family: 'Playfair Display', Georgia, serif; margin-bottom: 4px; line-height: 1.3; }
-    .wd-watch-body { font-size: 11.5px; line-height: 1.6; color: var(--text-muted); font-family: 'Inter', sans-serif; }
+    .wd-watch-body { font-size: 12px; line-height: 1.6; color: var(--text-muted); font-family: 'Inter', sans-serif; }
 
     /* ── Nav ── */
-    .wd-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; font-size: 11px; font-family: 'Inter', sans-serif; }
+    .wd-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; font-size: 12px; font-family: 'Inter', sans-serif; }
     .wd-nav-back { color: var(--text-muted); text-decoration: none; display: flex; align-items: center; gap: 5px; font-weight: 500; transition: color 0.15s; }
     .wd-nav-back:hover { color: var(--text-primary); }
     .wd-nav-actions { display: flex; gap: 8px; }
-    .wd-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 4px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 600; font-family: 'Inter', sans-serif; cursor: pointer; transition: all 0.15s; }
+    .wd-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 4px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: 12px; font-weight: 600; font-family: 'Inter', sans-serif; cursor: pointer; transition: all 0.15s; }
     .wd-btn:hover { border-color: var(--text-muted); color: var(--text-primary); }
     .wd-btn-primary { background: var(--text-primary); color: var(--bg-primary); border-color: var(--text-primary); }
     .wd-btn-primary:hover { opacity: 0.85; color: var(--bg-primary); }
 
     /* ── Footer ── */
-    .wd-footer { border-top: 3px double var(--border); padding-top: 20px; margin-top: 40px; display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--text-muted); font-family: 'Inter', sans-serif; flex-wrap: wrap; gap: 8px; }
+    .wd-footer { border-top: 3px double var(--border); padding-top: 20px; margin-top: 40px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); font-family: 'Inter', sans-serif; flex-wrap: wrap; gap: 8px; }
   `;
 
   /* ─── render ─── */
@@ -676,7 +676,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
               : isLoading ? "Loading…" : "—"}
           </span>
           <span className="wd-edition-badge">Edition #{weekId}</span>
-          <span>repodar.io</span>
+          <span>repodar.vercel.app</span>
         </div>
       </div>
 
@@ -716,16 +716,16 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
               <div className="wd-stat-key">Repos Tracked</div>
             </div>
             <div className="wd-stat-cell">
-              <div className="wd-stat-val" style={{ color: "#d29922" }}>+{maxVelocity.toFixed(0)}</div>
+              <div className="wd-stat-val" style={{ color: "#d29922" }}>+{Math.round(maxVelocity).toLocaleString("en-US")}</div>
               <div className="wd-stat-key">Peak Stars/Day</div>
             </div>
             <div className="wd-stat-cell">
-              <div className="wd-stat-val" style={{ color: "var(--text-secondary)" }}>{avgAccel.toFixed(1)}x</div>
+              <div className="wd-stat-val" style={{ color: "var(--text-secondary)" }}>{avgAccel.toFixed(2)}x</div>
               <div className="wd-stat-key">Avg Acceleration</div>
             </div>
             <div className="wd-stat-cell">
               <div className="wd-stat-val" style={{ color: "#3fb950" }}>{healthyCount}</div>
-              <div className="wd-stat-key">Jonin Health</div>
+              <div className="wd-stat-key">Healthy Repos</div>
             </div>
           </div>
 
@@ -739,22 +739,22 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                 <article key={repo.repo_id} className="wd-article">
                   <div className="wd-art-rank">#{String(repo.rank).padStart(2, "0")} · Featured Breakout</div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                    <Link href={`/repo/${repo.repo_id}`} className="wd-art-headline">
+                    <Link href={`/repo/${repo.owner}/${repo.name}`} className="wd-art-headline">
                       {repo.owner}/{repo.name}
                     </Link>
                     <a href={repo.github_url} target="_blank" rel="noopener noreferrer" className="wd-gh-link" style={{ paddingTop: 4, flexShrink: 0 }}>GitHub ↗</a>
                   </div>
                   <div className="wd-art-meta">
                     <HealthDot label={repo.sustainability_label || ""} />
-                    <span style={{ color: healthColor(repo.sustainability_label || ""), fontWeight: 600, fontSize: 10 }}>{healthLabel(repo.sustainability_label || "")} Health</span>
+                    <span style={{ color: healthColor(repo.sustainability_label || ""), fontWeight: 600, fontSize: 12 }}>{healthLabel(repo.sustainability_label || "")} Health</span>
                     {repo.category && <span className="wd-art-tag">{repo.category}</span>}
                     {repo.primary_language && <span className="wd-art-tag">{repo.primary_language}</span>}
                   </div>
                   {repo.description && <p className="wd-art-body">{repo.description}</p>}
                   <div className="wd-metrics" style={{ marginBottom: 10 }}>
                     <span>★ <span className="wd-metric-val">{repo.stars?.toLocaleString() || "—"}</span> total</span>
-                    <span>⚡ <span className="wd-metric-val" style={{ color: "#d29922" }}>+{repo.star_velocity_7d?.toFixed(0)}/day</span></span>
-                    <span>📈 <span className="wd-metric-val">{repo.acceleration?.toFixed(1)}x</span> accel</span>
+                    <span><span className="wd-metric-val" style={{ color: "#d29922" }}>+{Math.round(repo.star_velocity_7d ?? 0).toLocaleString("en-US")}/day</span></span>
+                    <span><span className="wd-metric-val">{repo.acceleration?.toFixed(1)}x</span> accel</span>
                   </div>
                   {/* Velocity bar */}
                   <VeloBar value={repo.star_velocity_7d || 0} max={maxVelocity} />
@@ -772,7 +772,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
               <div className="wd-sb-block">
                 <p className="wd-sb-title">This Week in Numbers</p>
                 <div className="wd-sb-stat">
-                  <div className="wd-sb-stat-val" style={{ color: "#d29922" }}>+{maxVelocity.toFixed(0)}</div>
+                  <div className="wd-sb-stat-val" style={{ color: "#d29922" }}>+{Math.round(maxVelocity).toLocaleString("en-US")}</div>
                   <div className="wd-sb-stat-key">Peak star velocity (per day)</div>
                 </div>
                 <div className="wd-sb-stat">
@@ -781,7 +781,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                 </div>
                 <div className="wd-sb-stat">
                   <div className="wd-sb-stat-val" style={{ color: "#3fb950" }}>{healthyCount}</div>
-                  <div className="wd-sb-stat-key">Repos with Jonin-tier health</div>
+                  <div className="wd-sb-stat-key">Repos with Healthy status</div>
                 </div>
                 <div className="wd-sb-stat">
                   <div className="wd-sb-stat-val">{allRepos.length}</div>
@@ -793,29 +793,29 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
               <div className="wd-sb-block">
                 <p className="wd-sb-title">Ecosystem Health Breakdown</p>
                 <div className="wd-health-row">
-                  <span style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontFamily: "Inter, sans-serif", color: "var(--text-secondary)" }}>
-                    <HealthDot label="GREEN" />Jonin (Production-Ready)
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontFamily: "Inter, sans-serif", color: "var(--text-secondary)" }}>
+                    <HealthDot label="GREEN" />Healthy (Production-Ready)
                   </span>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: "#3fb950", fontFamily: "Inter, sans-serif" }}>{healthyCount}</span>
+                  <span style={{ fontSize: 15, fontWeight: 600, color: "#3fb950", fontFamily: "Inter, sans-serif", fontVariantNumeric: "tabular-nums" }}>{healthyCount}</span>
                 </div>
                 <div className="wd-health-row">
-                  <span style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontFamily: "Inter, sans-serif", color: "var(--text-secondary)" }}>
-                    <HealthDot label="YELLOW" />Chunin (Monitor)
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontFamily: "Inter, sans-serif", color: "var(--text-secondary)" }}>
+                    <HealthDot label="YELLOW" />Caution (Monitor)
                   </span>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: "#d29922", fontFamily: "Inter, sans-serif" }}>{yellowCount}</span>
+                  <span style={{ fontSize: 15, fontWeight: 600, color: "#d29922", fontFamily: "Inter, sans-serif", fontVariantNumeric: "tabular-nums" }}>{yellowCount}</span>
                 </div>
                 <div className="wd-health-row">
-                  <span style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontFamily: "Inter, sans-serif", color: "var(--text-secondary)" }}>
-                    <HealthDot label="RED" />Genin (High Risk)
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontFamily: "Inter, sans-serif", color: "var(--text-secondary)" }}>
+                    <HealthDot label="RED" />Critical (High Risk)
                   </span>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: "#f85149", fontFamily: "Inter, sans-serif" }}>{redCount}</span>
+                  <span style={{ fontSize: 15, fontWeight: 600, color: "#f85149", fontFamily: "Inter, sans-serif", fontVariantNumeric: "tabular-nums" }}>{redCount}</span>
                 </div>
                 <div style={{ marginTop: 14, height: 6, borderRadius: 3, overflow: "hidden", display: "flex", gap: 2 }}>
                   {healthyCount > 0 && <div style={{ flex: healthyCount, background: "#3fb950", borderRadius: "3px 0 0 3px" }} />}
                   {yellowCount > 0 && <div style={{ flex: yellowCount, background: "#d29922" }} />}
                   {redCount > 0 && <div style={{ flex: redCount, background: "#f85149", borderRadius: "0 3px 3px 0" }} />}
                 </div>
-                <p style={{ fontSize: 10, color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: 6 }}>
+                <p style={{ fontSize: 12, color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: 6 }}>
                   {Math.round((healthyCount / (allRepos.length || 1)) * 100)}% of tracked repos are production-safe this week.
                 </p>
               </div>
@@ -825,9 +825,9 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                 <p className="wd-sb-title">Top Growth Accelerators</p>
                 {topAccel.map((repo, i) => (
                   <div key={repo.repo_id} className="wd-accel-row">
-                    <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)", fontFamily: "Inter, sans-serif", minWidth: 16 }}>{i + 1}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", fontFamily: "Inter, sans-serif", minWidth: 16 }}>{i + 1}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <Link href={`/repo/${repo.repo_id}`} className="wd-sb-name" style={{ fontSize: 12 }}>
+                      <Link href={`/repo/${repo.owner}/${repo.name}`} className="wd-sb-name" style={{ fontSize: 12 }}>
                         {repo.owner}/{repo.name}
                       </Link>
                       <div style={{ marginTop: 3, height: 3, background: "rgba(255,255,255,0.06)", borderRadius: 2 }}>
@@ -864,7 +864,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   <div key={repo.repo_id} className="wd-sb-repo">
                     <span className="wd-sb-rank">{i + 1}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <Link href={`/repo/${repo.repo_id}`} className="wd-sb-name">{repo.owner}/{repo.name}</Link>
+                      <Link href={`/repo/${repo.owner}/${repo.name}`} className="wd-sb-name">{repo.owner}/{repo.name}</Link>
                       <div className="wd-sb-sub">
                         ★ {repo.stars?.toLocaleString() || "—"} total stars
                       </div>
@@ -880,7 +880,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   {topCats.map(([cat, count]) => (
                     <div key={cat} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", borderBottom: "1px solid rgba(255,255,255,0.04)", fontFamily: "Inter, sans-serif" }}>
                       <span style={{ fontSize: 11.5, color: "var(--text-secondary)", textTransform: "capitalize" }}>{cat.toLowerCase()}</span>
-                      <span style={{ fontSize: 11, color: "var(--text-muted)", background: "rgba(255,255,255,0.04)", padding: "1px 7px", borderRadius: 3, fontWeight: 600 }}>{count}</span>
+                      <span style={{ fontSize: 12, color: "var(--text-muted)", background: "rgba(255,255,255,0.04)", padding: "1px 7px", borderRadius: 3, fontWeight: 600 }}>{count}</span>
                     </div>
                   ))}
                 </div>
@@ -894,7 +894,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                     <div key={repo.repo_id} className="wd-sb-repo">
                       <span className="wd-sb-rank">#{repo.rank}</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <Link href={`/repo/${repo.repo_id}`} className="wd-sb-name">{repo.owner}/{repo.name}</Link>
+                        <Link href={`/repo/${repo.owner}/${repo.name}`} className="wd-sb-name">{repo.owner}/{repo.name}</Link>
                         <div className="wd-sb-sub">
                           <HealthDot label={repo.sustainability_label || ""} />
                           {repo.primary_language || "Other"} · <span style={{ color: "#d29922", fontWeight: 600 }}>+{repo.star_velocity_7d?.toFixed(0)}/d</span>
@@ -934,7 +934,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
           {/* Footer */}
           <div className="wd-footer">
             <span>© {new Date().getFullYear()} Repodar Intelligence System — automated analysis, not human editorial</span>
-            <span>repodar.io · Edition #{weekId}</span>
+            <span>repodar.vercel.app · Edition #{weekId}</span>
           </div>
         </div>
       ) : null}
@@ -962,7 +962,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   <div className="wd-stat-key">Tracked</div>
                 </div>
                 <div className="wd-stat-cell" style={{ padding: "16px" }}>
-                  <div className="wd-stat-val" style={{ fontSize: "24px" }}>+{maxVelocity.toFixed(0)}</div>
+                  <div className="wd-stat-val" style={{ fontSize: "24px" }}>+{Math.round(maxVelocity).toLocaleString("en-US")}</div>
                   <div className="wd-stat-key">Peak Stars/d</div>
                 </div>
                 <div className="wd-stat-cell" style={{ padding: "16px" }}>
@@ -982,7 +982,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                     {featuredRepos[0].owner}/<span style={{ color: "#00f0ff" }}>{featuredRepos[0].name}</span>
                   </h3>
                   <div className="wd-art-meta" style={{ fontSize: "13px", marginBottom: "12px" }}>
-                    <span className="wd-art-tag" style={{ fontSize: "11px", padding: "4px 8px" }}>{featuredRepos[0].category}</span>
+                    <span className="wd-art-tag" style={{ fontSize: "12px", padding: "4px 8px" }}>{featuredRepos[0].category}</span>
                     <span>•</span>
                     <span>{featuredRepos[0].primary_language || "TypeScript"}</span>
                   </div>
@@ -1017,7 +1017,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                         <h3 className="wd-art-headline" style={{ fontSize: "24px", margin: "10px 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {repo.name}
                         </h3>
-                        <div className="wd-art-meta" style={{ fontSize: "11px", marginBottom: "16px" }}>
+                        <div className="wd-art-meta" style={{ fontSize: "12px", marginBottom: "16px" }}>
                           <span className="wd-art-tag">{repo.category}</span>
                           <span>•</span>
                           <span>{repo.primary_language || "Python"}</span>
@@ -1061,9 +1061,9 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                             <span className="wd-sb-rank" style={{ fontSize: "14px" }}>#{String(6 + idx).padStart(2, "0")}</span>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <span className="wd-sb-name" style={{ fontSize: "16px", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{repo.name}</span>
-                              <div className="wd-sb-sub" style={{ display: "flex", gap: "12px", fontSize: "11px", marginTop: "4px" }}>
+                              <div className="wd-sb-sub" style={{ display: "flex", gap: "12px", fontSize: "12px", marginTop: "4px" }}>
                                 <span>★ {repo.stars?.toLocaleString()}</span>
-                                <span>⚡ +{repo.star_velocity_7d?.toFixed(0)}/d</span>
+                                <span>+{Math.round(repo.star_velocity_7d ?? 0).toLocaleString("en-US")}/d</span>
                                 <span style={{ color: bc, fontWeight: 700 }}>{healthLabel(repo.sustainability_label || "")}</span>
                               </div>
                             </div>
@@ -1125,10 +1125,10 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   {yellowCount > 0 && <div style={{ flex: yellowCount, background: "#d29922" }} />}
                   {redCount > 0 && <div style={{ flex: redCount, background: "#f85149" }} />}
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--text-muted)" }}>
-                  <span>🟢 Jonin ({healthyCount})</span>
-                  <span>🟡 Chunin ({yellowCount})</span>
-                  <span>🔴 Genin ({redCount})</span>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center" }}><HealthDot label="GREEN" />Healthy ({healthyCount})</span>
+                  <span style={{ display: "inline-flex", alignItems: "center" }}><HealthDot label="YELLOW" />Caution ({yellowCount})</span>
+                  <span style={{ display: "inline-flex", alignItems: "center" }}><HealthDot label="RED" />Critical ({redCount})</span>
                 </div>
               </div>
             </div>
@@ -1174,12 +1174,12 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                     
                     <div className="wd-stats-strip" style={{ gridTemplateColumns: "1fr", gap: "1px", marginBottom: 0 }}>
                       <div className="wd-stat-cell" style={{ padding: "16px", textAlign: "left" }}>
-                        <div className="wd-stat-val" style={{ fontSize: "18px" }}>repodar.io</div>
-                        <div className="wd-stat-key" style={{ fontSize: "11px", marginTop: "2px" }}>Telemetry Site</div>
+                        <div className="wd-stat-val" style={{ fontSize: "18px" }}>repodar.vercel.app</div>
+                        <div className="wd-stat-key" style={{ fontSize: "12px", marginTop: "2px" }}>Telemetry Site</div>
                       </div>
                       <div className="wd-stat-cell" style={{ padding: "16px", textAlign: "left" }}>
                         <div className="wd-stat-val" style={{ fontSize: "18px" }}>saikumargudelly/repodar</div>
-                        <div className="wd-stat-key" style={{ fontSize: "11px", marginTop: "2px" }}>GitHub Codebase</div>
+                        <div className="wd-stat-key" style={{ fontSize: "12px", marginTop: "2px" }}>GitHub Codebase</div>
                       </div>
                     </div>
                   </div>
@@ -1230,12 +1230,12 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
                       <div style={{ fontSize: "13px", fontWeight: 700, color: "#fff", fontFamily: "Inter, sans-serif" }}>Step 1: Copy Post Description</div>
-                      <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px", fontFamily: "Inter, sans-serif" }}>Pre-formatted weekly stats and tags.</div>
+                      <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px", fontFamily: "Inter, sans-serif" }}>Pre-formatted weekly stats and tags.</div>
                     </div>
                     <button 
                       onClick={handleCopyPromoText} 
                       className="wd-btn" 
-                      style={{ padding: "6px 12px", fontSize: "11.5px", background: copiedText ? "#2ea44f" : "var(--bg-primary)", justifyContent: "center", minWidth: "90px" }}
+                      style={{ padding: "6px 12px", fontSize: "12px", background: copiedText ? "#2ea44f" : "var(--bg-primary)", justifyContent: "center", minWidth: "90px" }}
                     >
                       {copiedText ? "✓ Copied!" : "Copy Text"}
                     </button>
@@ -1250,7 +1250,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                       <button 
                         onClick={() => handleCopySlideToClipboard(num)} 
                         className="wd-btn" 
-                        style={{ padding: "6px 12px", fontSize: "11.5px", background: copiedSlide === num ? "#2ea44f" : "var(--bg-primary)", justifyContent: "center", minWidth: "90px" }}
+                        style={{ padding: "6px 12px", fontSize: "12px", background: copiedSlide === num ? "#2ea44f" : "var(--bg-primary)", justifyContent: "center", minWidth: "90px" }}
                       >
                         {copiedSlide === num ? "✓ Copied!" : "Copy Image"}
                       </button>
@@ -1262,7 +1262,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
                       <div style={{ fontSize: "13px", fontWeight: 700, color: "#fff", fontFamily: "Inter, sans-serif" }}>Step 3: Post on LinkedIn</div>
-                      <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px", fontFamily: "Inter, sans-serif" }}>Opens LinkedIn composer in a new tab.</div>
+                      <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px", fontFamily: "Inter, sans-serif" }}>Opens LinkedIn composer in a new tab.</div>
                     </div>
                     <a 
                       href="https://www.linkedin.com/feed/?shareActive=true" 
@@ -1287,7 +1287,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   <span style={{ fontSize: "28px" }}>📄</span>
                   <div>
                     <div style={{ fontSize: "14px", fontWeight: 700, color: "#fff", fontFamily: "Inter, sans-serif" }}>Single Full Page (4K PNG)</div>
-                    <div style={{ fontSize: "11.5px", color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: "2px" }}>Exports the entire weekly blog page UI as a single tall high-resolution graphic.</div>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: "2px" }}>Exports the entire weekly blog page UI as a single tall high-resolution graphic.</div>
                   </div>
                 </div>
 
@@ -1300,7 +1300,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   <span style={{ fontSize: "28px" }}>🗂️</span>
                   <div>
                     <div style={{ fontSize: "14px", fontWeight: 700, color: "#fff", fontFamily: "Inter, sans-serif" }}>LinkedIn Carousel Pack (4 PNGs)</div>
-                    <div style={{ fontSize: "11.5px", color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: "2px" }}>4 separate portrait slides (1080×1350) + manifest.json metadata package.</div>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: "2px" }}>4 separate portrait slides (1080×1350) + manifest.json metadata package.</div>
                   </div>
                 </div>
 
@@ -1313,7 +1313,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   <span style={{ fontSize: "28px" }}>📕</span>
                   <div>
                     <div style={{ fontSize: "14px", fontWeight: 700, color: "#fff", fontFamily: "Inter, sans-serif" }}>PDF Document (4-Page PDF)</div>
-                    <div style={{ fontSize: "11.5px", color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: "2px" }}>Compiles the 4 portrait layout pages into a single printable PDF file.</div>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: "2px" }}>Compiles the 4 portrait layout pages into a single printable PDF file.</div>
                   </div>
                 </div>
 
@@ -1326,7 +1326,7 @@ export default function WeeklyDetailPage({ params }: { params: Promise<{ weekId:
                   <span style={{ fontSize: "28px" }}>🔗</span>
                   <div>
                     <div style={{ fontSize: "14px", fontWeight: 700, color: "#fff", fontFamily: "Inter, sans-serif" }}>Share Carousel to LinkedIn</div>
-                    <div style={{ fontSize: "11.5px", color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: "2px" }}>Assists in posting a multi-slide carousel by copying graphics and text directly.</div>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "Inter, sans-serif", marginTop: "2px" }}>Assists in posting a multi-slide carousel by copying graphics and text directly.</div>
                   </div>
                 </div>
               </div>

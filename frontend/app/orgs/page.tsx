@@ -36,11 +36,11 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 
 // ─── Trend indicator ─────────────────────────────────────────────────────────
 function TrendPill({ score }: { score: number | null }) {
-  if (score === null) return <span style={{ color: "var(--text-muted)", fontSize: "11px" }}>—</span>;
+  if (score === null) return <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>—</span>;
   const color = score > 0.5 ? "var(--accent-green)" : score > 0.2 ? "var(--accent-blue)" : "var(--text-muted)";
   return (
     <span style={{
-      fontFamily: "var(--font-mono)", fontSize: "11px",
+      fontFamily: "var(--font-mono)", fontSize: "12px",
       color, fontWeight: 600,
     }}>
       {score.toFixed(3)}
@@ -76,7 +76,7 @@ function OrgResults({ data }: { data: OrgHealthResponse }) {
             {data.org.toUpperCase()} · REPOSITORIES
           </span>
           <span style={{
-            fontFamily: "var(--font-mono)", fontSize: "10px",
+            fontFamily: "var(--font-mono)", fontSize: "12px",
             color: "var(--text-muted)", border: "1px solid var(--border)",
             padding: "2px 8px", borderRadius: "4px", letterSpacing: "0.04em",
           }}>
@@ -127,7 +127,7 @@ function OrgResults({ data }: { data: OrgHealthResponse }) {
                     </div>
                     {repo.description && (
                       <div style={{
-                        fontSize: "10px", color: "var(--text-muted)",
+                        fontSize: "12px", color: "var(--text-muted)",
                         overflow: "hidden", textOverflow: "ellipsis",
                         whiteSpace: "nowrap", maxWidth: "260px", marginTop: "2px",
                       }}>
@@ -137,7 +137,7 @@ function OrgResults({ data }: { data: OrgHealthResponse }) {
                   </td>
                   <td className="col-hide-mobile" style={{
                     padding: "10px 14px", fontFamily: "var(--font-mono)",
-                    fontSize: "11px", color: "var(--text-muted)",
+                    fontSize: "12px", color: "var(--text-muted)",
                   }}>
                     {repo.language ?? "—"}
                   </td>
@@ -150,21 +150,21 @@ function OrgResults({ data }: { data: OrgHealthResponse }) {
                   </td>
                   <td className="col-hide-mobile" style={{
                     padding: "10px 14px", textAlign: "right",
-                    fontFamily: "var(--font-mono)", fontSize: "11px",
+                    fontFamily: "var(--font-mono)", fontSize: "12px",
                     color: "var(--text-muted)",
                   }}>
                     {repo.forks.toLocaleString()}
                   </td>
                   <td className="col-hide-mobile" style={{
                     padding: "10px 14px", textAlign: "right",
-                    fontFamily: "var(--font-mono)", fontSize: "11px",
+                    fontFamily: "var(--font-mono)", fontSize: "12px",
                     color: "var(--text-muted)",
                   }}>
                     {repo.open_issues.toLocaleString()}
                   </td>
                   <td className="col-hide-tablet" style={{
                     padding: "10px 14px", textAlign: "right",
-                    fontFamily: "var(--font-mono)", fontSize: "11px",
+                    fontFamily: "var(--font-mono)", fontSize: "12px",
                     color: "var(--text-muted)",
                   }}>
                     {repo.age_days}d
@@ -176,7 +176,7 @@ function OrgResults({ data }: { data: OrgHealthResponse }) {
                     {repo.sustainability_label
                       ? <StatusDot label={repo.sustainability_label} size="sm" />
                       : <span style={{
-                          fontFamily: "var(--font-mono)", fontSize: "10px",
+                          fontFamily: "var(--font-mono)", fontSize: "12px",
                           color: "var(--text-muted)",
                         }}>
                           {repo.is_tracked ? "—" : "untracked"}
@@ -185,7 +185,7 @@ function OrgResults({ data }: { data: OrgHealthResponse }) {
                   <td className="col-hide-tablet" style={{ padding: "10px 14px" }}>
                     {repo.is_tracked && (
                       <span style={{
-                        fontFamily: "var(--font-mono)", fontSize: "9px",
+                        fontFamily: "var(--font-mono)", fontSize: "12px",
                         color: "var(--green)", border: "1px solid var(--green)",
                         padding: "1px 5px", borderRadius: "3px", letterSpacing: "0.06em",
                       }}>
@@ -203,7 +203,7 @@ function OrgResults({ data }: { data: OrgHealthResponse }) {
         <div style={{
           padding: "10px 20px",
           borderTop: "1px solid var(--border)",
-          fontFamily: "var(--font-mono)", fontSize: "10px",
+          fontFamily: "var(--font-mono)", fontSize: "12px",
           color: "var(--text-muted)", letterSpacing: "0.05em",
         }}>
           {data.repos.length} repositories · {data.tracked_repos} tracked
@@ -228,7 +228,7 @@ function EmptyState() {
       <div style={{ fontFamily: "var(--font-sans)", fontSize: "14px", color: "var(--text-secondary)", fontWeight: 500 }}>
         Enter a GitHub organization name to analyze its portfolio
       </div>
-      <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-muted)" }}>
+      <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)" }}>
         // e.g. <span style={{ color: "var(--cyan)" }}>microsoft</span> · <span style={{ color: "var(--cyan)" }}>huggingface</span> · <span style={{ color: "var(--cyan)" }}>openai</span>
       </div>
     </div>
@@ -288,7 +288,7 @@ function OrgPageInner() {
         {/* Quick-pick chips */}
         <div className="org-featured-scroll">
           <span style={{
-            fontFamily: "var(--font-mono)", fontSize: "10px",
+            fontFamily: "var(--font-mono)", fontSize: "12px",
             color: "var(--text-muted)", marginRight: "4px", letterSpacing: "0.06em",
             flexShrink: 0
           }}>

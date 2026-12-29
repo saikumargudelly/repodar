@@ -40,12 +40,12 @@ export function AIIntelligenceCard({
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-          <span style={{ fontSize: "14px", fontWeight: 700, letterSpacing: "0.05em", color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "8px" }}>
-            <span style={{ display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "var(--accent-blue)", boxShadow: "0 0 8px var(--accent-blue)", animation: "pulse 1.5s infinite" }} />
+          <span style={{ fontSize: "14px", fontWeight: 600, letterSpacing: "0.04em", color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "8px" }}>
+            <span style={{ display: "inline-block", width: "8px", height: "8px", borderRadius: "50%", background: "var(--accent-blue)", animation: "pulse 1.5s infinite" }} />
             AI DEEP ANALYSIS
           </span>
         </div>
-        <p style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: "11px", letterSpacing: "0.06em", margin: 0 }}>
+        <p style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: "12px", letterSpacing: "0.04em", margin: 0 }}>
           // GENERATING TELEMETRY ANALYSIS…<span className="terminal-cursor" />
         </p>
       </div>
@@ -88,7 +88,7 @@ export function AIIntelligenceCard({
           </div>
           {repoSummary && (
             <div style={{ borderTop: "1px dashed var(--border)", paddingTop: "16px" }}>
-              <p style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", margin: "0 0 8px 0" }}>
+              <p style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", margin: "0 0 8px 0" }}>
                 // Basic Repository Summary (Fallback)
               </p>
               <p style={{ color: "var(--text-secondary)", fontSize: "13px", lineHeight: "1.6", margin: 0 }}>
@@ -99,7 +99,7 @@ export function AIIntelligenceCard({
           {/* Trend explanation as second fallback when neither deep summary section nor repoSummary is available */}
           {!repoSummary && trendExplanation && (
             <div style={{ borderTop: "1px dashed var(--border)", paddingTop: "16px" }}>
-              <p style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", margin: "0 0 8px 0" }}>
+              <p style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", margin: "0 0 8px 0" }}>
                 // AI Trend Insight (Pipeline)
               </p>
               <p style={{ color: "var(--text-secondary)", fontSize: "13px", lineHeight: "1.6", margin: 0 }}>
@@ -132,27 +132,27 @@ export function AIIntelligenceCard({
         }}
       >
         <div style={{ borderBottom: "none", padding: "0 0 16px 0", marginBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "8px" }}>
+          <span style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "8px" }}>
             <span style={{ display: "inline-block", width: "6px", height: "6px", borderRadius: "50%", background: "var(--accent-blue)" }} />
-            AI deep analysis (Verified Live LLM)
+            AI deep analysis
           </span>
-          <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
             {formatDateFriendly(deepSummary.generated_at)}
           </span>
         </div>
         
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "12px" }}>
           {[
-            { key: "What", value: deepSummary.what, badgeBg: "rgba(88, 166, 255, 0.12)", badgeColor: "var(--text-primary)" },
+            { key: "What", value: deepSummary.what, badgeBg: "var(--bg-elevated)", badgeColor: "var(--text-primary)" },
             { key: "Why", value: deepSummary.why, badgeBg: "rgba(63, 185, 80, 0.12)", badgeColor: "var(--accent-green)" },
             { key: "How", value: deepSummary.how, badgeBg: "rgba(210, 153, 34, 0.12)", badgeColor: "var(--accent-yellow)" },
           ].map(({ key, value, badgeBg, badgeColor }) => value && (
             <div key={key} style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
               <span style={{
                 display: "inline-block",
-                padding: "2px 10px",
+                padding: "2px 8px",
                 borderRadius: "4px",
-                fontSize: "10px",
+                fontSize: "12px",
                 fontWeight: "bold",
                 fontFamily: "var(--font-sans)",
                 background: badgeBg,
@@ -197,7 +197,7 @@ export function AIIntelligenceCard({
             <span style={{ display: "inline-block", width: "6px", height: "6px", borderRadius: "50%", background: "var(--accent-yellow)" }} />
             AI Trend Insight
           </span>
-          <span style={{ fontSize: "10px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
             Pipeline · top-20 analysis
           </span>
         </div>

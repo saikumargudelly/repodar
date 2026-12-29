@@ -40,7 +40,7 @@ export function TechStackCard({ techStack }: TechStackCardProps) {
               key={tech} 
               style={{
                 fontFamily: "var(--font-mono)",
-                fontSize: "11px",
+                fontSize: "12px",
                 padding: "4px 10px",
                 borderRadius: "4px",
                 background: bg,

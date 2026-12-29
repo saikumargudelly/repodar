@@ -2,46 +2,49 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useUnreadAlerts } from "@/lib/useUnreadAlerts";
 
 export function StatusBar() {
-  const { data: overview } = useQuery({
+  const { data: overview, isError } = useQuery({
     queryKey: ["overview"],
     queryFn: () => api.getOverview(),
     staleTime: 5 * 60 * 1000,
   });
 
-  const alertCount = useQuery({
-    queryKey: ["alerts"],
-    queryFn: () => api.getAlerts(false, 20),
-    staleTime: 60_000,
-  });
-
-  const unread = alertCount.data?.filter((a) => !a.is_read).length ?? 0;
+  const { unreadCount: unread } = useUnreadAlerts();
+  const statusColor = isError
+    ? "var(--accent-red, #f85149)"
+    : overview
+      ? "var(--accent-green, #3fb950)"
+      : "var(--text-muted, #8b949e)";
+  const statusLabel = isError ? "OFFLINE" : overview ? "LIVE" : "CONNECTING";
+  const repoCountLabel = overview?.total_repos != null
+    ? overview.total_repos.toLocaleString("en-US")
+    : "—";
 
   return (
     <div className="status-bar-cyber">
-      <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
         <span
           aria-hidden="true"
           style={{
-            width: "7px",
-            height: "7px",
+            width: "6px",
+            height: "6px",
             borderRadius: "50%",
-            background: "var(--accent-green, #3fb950)",
-            boxShadow: "0 0 6px var(--accent-green, #3fb950)",
+            background: statusColor,
             display: "inline-block",
           }}
         />
-        LIVE
+        {statusLabel}
       </span>
       <span className="sep">|</span>
-      <span>{overview?.total_repos ?? "—"} REPOS</span>
+      <span style={{ fontVariantNumeric: "tabular-nums" }}>{repoCountLabel} REPOS</span>
       <span className="sep col-hide-mobile">|</span>
       <span className="col-hide-mobile">AI/ML ECOSYSTEM</span>
       {unread > 0 && (
         <>
           <span className="sep">|</span>
-          <span>{unread} ALERTS</span>
+          <span style={{ fontVariantNumeric: "tabular-nums" }}>{unread} ALERTS</span>
         </>
       )}
       <span className="sep col-hide-tablet">|</span>

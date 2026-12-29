@@ -88,7 +88,7 @@ def _generate_strategic_insight(
 
     top_str = "\n".join(
         f"- {r['owner']}/{r['name']} ({r['category']}): trend_score={r['trend_score']:.4f}, "
-        f"velocity={r['star_velocity_7d']:.1f}/day, sustainability={r['sustainability_label']}"
+        f"star_velocity_7d={r['star_velocity_7d']:.1f} stars/day, sustainability={r['sustainability_label']}"
         for r in top_repos[:5]
     )
     cat_str = "\n".join(
@@ -98,6 +98,7 @@ def _generate_strategic_insight(
 
     prompt = f"""You are an AI infrastructure analyst. Write a 4-5 sentence strategic insight summary 
 for this week's AI ecosystem intelligence report. Be direct and analytical.
+Note: All velocity metrics below are GitHub stars per day (never commits/day).
 
 Top trending repos this week:
 {top_str}

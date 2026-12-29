@@ -166,7 +166,7 @@ export function ModernCategoryTrendScore({
               display: "flex",
               flexWrap: "wrap",
               gap: "x 10px",
-              fontSize: "11px",
+              fontSize: "12px",
               color: "var(--text-muted)",
               rowGap: "4px",
               columnGap: "10px",
@@ -181,7 +181,7 @@ export function ModernCategoryTrendScore({
 
           <div className="trend-header-controls">
             {/* Legend */}
-            <div style={{ display: "flex", gap: "8px", fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-sans)" }}>
+            <div style={{ display: "flex", gap: "8px", fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-sans)" }}>
               <span style={{ display: "flex", alignItems: "center", gap: "4px" }}><span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#84cc16" }} />High</span>
               <span style={{ display: "flex", alignItems: "center", gap: "4px" }}><span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#f59e0b" }} />Mid</span>
               <span style={{ display: "flex", alignItems: "center", gap: "4px" }}><span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#6e7681" }} />Low</span>
@@ -193,7 +193,7 @@ export function ModernCategoryTrendScore({
                 onClick={() => setSortBy("score")}
                 style={{
                   fontFamily: "var(--font-sans)",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontWeight: 600,
                   padding: "4px 10px",
                   borderRadius: "4px",
@@ -210,7 +210,7 @@ export function ModernCategoryTrendScore({
                 onClick={() => setSortBy("stars")}
                 style={{
                   fontFamily: "var(--font-sans)",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontWeight: 600,
                   padding: "4px 10px",
                   borderRadius: "4px",
@@ -267,7 +267,7 @@ export function ModernCategoryTrendScore({
                     {item.category}
                   </span>
                   <span style={{
-                    fontSize: "10px",
+                    fontSize: "12px",
                     color: "var(--text-muted)",
                     fontFamily: "var(--font-mono)",
                     marginTop: "1px",
@@ -350,85 +350,84 @@ export function ModernCategoryTrendScore({
                 <span style={{ fontWeight: 700, fontSize: "13px", color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={activeCategory.category}>
                   {activeCategory.category}
                 </span>
-                <span style={{ fontSize: "10px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", lineHeight: 1.1 }}>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", lineHeight: 1.1 }}>
                   {activeCategory.repo_count} repos
                 </span>
               </div>
             </div>
 
             {/* Composite Score Display */}
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "6px 10px", background: "rgba(255,255,255,0.02)", border: "1px solid var(--border)", borderRadius: "6px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", padding: "8px 12px", background: "rgba(255,255,255,0.03)", borderRadius: "8px" }}>
               <div style={{ 
                 position: "relative", 
-                width: "38px", 
-                height: "38px", 
+                width: "40px", 
+                height: "40px", 
                 borderRadius: "50%", 
-                border: `2.5px solid ${trendColor(activeCategory.trend_composite)}`, 
+                border: `2px solid ${trendColor(activeCategory.trend_composite)}`, 
                 display: "flex", 
                 alignItems: "center", 
                 justifyContent: "center",
                 flexShrink: 0,
-                boxShadow: `0 0 8px ${trendColor(activeCategory.trend_composite)}15`
               }}>
-                <span style={{ fontSize: "11px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
+                <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums" }}>
                   {(activeCategory.trend_composite * 100).toFixed(0)}%
                 </span>
               </div>
               <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                <span style={{ fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, letterSpacing: "0.05em" }}>MOMENTUM</span>
-                <span style={{ fontSize: "11px", fontWeight: 700, color: trendColor(activeCategory.trend_composite), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 500, letterSpacing: "0.03em" }}>MOMENTUM</span>
+                <span style={{ fontSize: "12px", fontWeight: 600, color: trendColor(activeCategory.trend_composite), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {getTrendLabel(activeCategory.trend_composite)} LEVEL
                 </span>
               </div>
             </div>
 
-            {/* 2x2 Grid of Metrics */}
+            {/* 2x2 Grid of Metrics (flat tonal cells, no redundant inner borders) */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-              <div style={{ padding: "6px 8px", background: "rgba(255,255,255,0.015)", border: "1px solid var(--border)", borderRadius: "6px" }}>
-                <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Star Velocity</span>
-                <span style={{ display: "block", fontSize: "13px", fontWeight: 700, color: "var(--accent-green)", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
+              <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.025)", borderRadius: "8px" }}>
+                <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 500 }}>Star Velocity</span>
+                <span style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--accent-green)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", marginTop: "2px" }}>
                   +{formatNumber(activeCategory.period_star_gain)}
                 </span>
               </div>
-              <div style={{ padding: "6px 8px", background: "rgba(255,255,255,0.015)", border: "1px solid var(--border)", borderRadius: "6px" }}>
-                <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Contributors</span>
-                <span style={{ display: "block", fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
+              <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.025)", borderRadius: "8px" }}>
+                <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 500 }}>Contributors</span>
+                <span style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text-primary)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", marginTop: "2px" }}>
                   {formatNumber(activeCategory.total_contributors)}
                 </span>
               </div>
-              <div style={{ padding: "6px 8px", background: "rgba(255,255,255,0.015)", border: "1px solid var(--border)", borderRadius: "6px" }}>
-                <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Merged PRs</span>
-                <span style={{ display: "block", fontSize: "13px", fontWeight: 700, color: "var(--accent-blue)", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
+              <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.025)", borderRadius: "8px" }}>
+                <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 500 }}>Merged PRs</span>
+                <span style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--accent-blue)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", marginTop: "2px" }}>
                   +{formatNumber(activeCategory.period_pr_gain || activeCategory.total_merged_prs)}
                 </span>
               </div>
-              <div style={{ padding: "6px 8px", background: "rgba(255,255,255,0.015)", border: "1px solid var(--border)", borderRadius: "6px" }}>
-                <span style={{ display: "block", fontSize: "8px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>MoM Growth</span>
-                <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
+              <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.025)", borderRadius: "8px" }}>
+                <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", fontWeight: 500 }}>MoM Growth</span>
+                <span style={{ display: "block", fontSize: "13px", fontWeight: 600, color: activeCategory.mom_growth_pct >= 0 ? "var(--accent-green)" : "var(--accent-red)", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", marginTop: "2px" }}>
                   {activeCategory.mom_growth_pct >= 0 ? "+" : ""}{activeCategory.mom_growth_pct.toFixed(1)}%
                 </span>
               </div>
             </div>
 
             {/* Score Breakdown Bars */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "auto" }}>
-              <span style={{ fontSize: "7.5px", color: "var(--text-muted)", fontWeight: 700, letterSpacing: "0.06em", opacity: 0.6 }}>METRIC WEIGHT INFLUENCE</span>
-              <div style={{ display: "flex", flexDirection: "column", gap: "3px", fontSize: "9px" }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: "1px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "auto" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 500, letterSpacing: "0.03em" }}>Metric Weight Influence</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-muted)" }}>
                     <span>Stars (40%)</span>
-                    <span style={{ color: "var(--text-secondary)", fontFamily: "var(--font-mono)", fontSize: "8.5px" }}>
+                    <span style={{ color: "var(--text-secondary)", fontFamily: "var(--font-mono)", fontSize: "12px" }}>
                       {breakdownMetrics?.starLabel ?? "High Influence"}
                     </span>
                   </div>
-                  <div style={{ height: "2px", background: "rgba(255,255,255,0.05)", borderRadius: "1px", overflow: "hidden" }}>
+                  <div style={{ height: "4px", background: "rgba(255,255,255,0.06)", borderRadius: "2px", overflow: "hidden" }}>
                     <div style={{ height: "100%", background: "#84cc16", width: breakdownMetrics?.starWidth ?? "85%" }} />
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "1px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-muted)" }}>
                     <span>Velocity & contributors (40%)</span>
-                    <span style={{ color: "var(--text-secondary)", fontFamily: "var(--font-mono)", fontSize: "8.5px" }}>
+                    <span style={{ color: "var(--text-secondary)", fontFamily: "var(--font-mono)", fontSize: "12px" }}>
                       {breakdownMetrics?.contribLabel ?? "Active Surge"}
                     </span>
                   </div>
@@ -444,14 +443,14 @@ export function ModernCategoryTrendScore({
 
       {/* Footer */}
       <div className="trend-score-footer">
-        <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-sans)" }}>
+        <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-sans)" }}>
           Hover any row for score breakdown · Updated 12 min ago
         </span>
         <div className="trend-score-footer-buttons">
           <button 
             onClick={() => router.push("/leaderboard")}
             style={{
-              fontSize: "11px",
+              fontSize: "12px",
               fontWeight: 600,
               padding: "5px 10px",
               borderRadius: "6px",
@@ -469,7 +468,7 @@ export function ModernCategoryTrendScore({
           <button 
             onClick={() => router.push("/radar")}
             style={{
-              fontSize: "11px",
+              fontSize: "12px",
               fontWeight: 600,
               padding: "5px 10px",
               borderRadius: "6px",
@@ -549,7 +548,7 @@ export function ModernCategoryTrendScore({
           }
           .trend-score-footer > span {
             text-align: center;
-            font-size: 10px !important;
+            font-size: 12px !important;
           }
           .trend-score-footer-buttons {
             width: 100%;
@@ -560,7 +559,7 @@ export function ModernCategoryTrendScore({
             flex: 1;
             justify-content: center;
             padding: 8px 12px !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
             white-space: nowrap;
           }
         }

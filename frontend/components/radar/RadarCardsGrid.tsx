@@ -68,7 +68,7 @@ export function RadarCardsGrid({
               <span
                 className="mono"
                 style={{
-                  fontSize: "9px",
+                  fontSize: "12px",
                   padding: "1px 5px",
                   borderRadius: "3px",
                   background: "rgba(0,0,0,0.35)",
@@ -92,7 +92,7 @@ export function RadarCardsGrid({
                 )}
                 {early ? "EARLY GEM" : "BREAKOUT"}
               </span>
-              <span className="mono" style={{ fontSize: "11px", color: "var(--dim)" }}>
+              <span className="mono" style={{ fontSize: "12px", color: "var(--dim)" }}>
                 {getCanonicalCategory(r)}
               </span>
             </div>
@@ -101,7 +101,7 @@ export function RadarCardsGrid({
               <div
                 className="mono"
                 style={{
-                  fontSize: "11px",
+                  fontSize: "12px",
                   color: "var(--muted)",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -127,7 +127,7 @@ export function RadarCardsGrid({
 
             <div
               style={{
-                fontSize: "11.5px",
+                fontSize: "12px",
                 color: "var(--muted)",
                 lineHeight: 1.4,
                 flex: 1,
@@ -154,7 +154,7 @@ export function RadarCardsGrid({
                 <div className="mono" style={{ fontSize: "14px", fontWeight: 700, color: col }}>
                   {formatVelocity(getDailyVelocity(r))}
                 </div>
-                <div className="mono" style={{ fontSize: "10.5px", color: "var(--dim)" }}>
+                <div className="mono" style={{ fontSize: "12px", color: "var(--dim)" }}>
                   {formatStars(r.stars)}★ · Score {getRadarScore(r)}
                 </div>
               </div>

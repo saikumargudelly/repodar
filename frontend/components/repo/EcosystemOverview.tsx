@@ -148,7 +148,7 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "20px" }}>
           <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-            <span style={{ fontSize: "10px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em" }}>Category classification</span>
+            <span style={{ fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em" }}>Category classification</span>
             <span style={{ fontSize: "20px", fontWeight: "bold", color: "var(--text-primary)", marginTop: "4px" }}>{primaryCategory}</span>
             <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "8px", lineHeight: "1.4" }}>
               {strength.details}
@@ -178,11 +178,11 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
               </div>
             </div>
             <div>
-              <span style={{ fontSize: "10px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em" }}>Category strength</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.05em" }}>Category strength</span>
               <div style={{ fontSize: "14px", fontWeight: "bold", color: getEcosystemMaturityColor(strength.score), marginTop: "2px" }}>
                 {getEcosystemMaturityText(strength.score)}
               </div>
-              <span style={{ display: "block", fontSize: "9px", color: "var(--text-muted)", marginTop: "2px" }}>
+              <span style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
                 Calculated from category health metrics
               </span>
             </div>
@@ -288,11 +288,11 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "11px", fontWeight: 600 }}>ALTERNATIVE</th>
-                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "11px", fontWeight: 600 }}>STARS</th>
-                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "11px", fontWeight: 600 }}>LANGUAGE</th>
-                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "11px", fontWeight: 600 }}>SIMILARITY</th>
-                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "11px", fontWeight: 600 }}>RELATIONSHIP EVIDENCE</th>
+                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "12px", fontWeight: 600 }}>ALTERNATIVE</th>
+                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "12px", fontWeight: 600 }}>STARS</th>
+                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "12px", fontWeight: 600 }}>LANGUAGE</th>
+                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "12px", fontWeight: 600 }}>SIMILARITY</th>
+                    <th style={{ textAlign: "left", padding: "10px 16px", color: "var(--text-muted)", fontSize: "12px", fontWeight: 600 }}>RELATIONSHIP EVIDENCE</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -308,12 +308,12 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
                               {alt.related_repo}
                             </a>
                             {isMostSimilar && (
-                              <span style={{ fontSize: "9px", background: "rgba(88, 166, 255, 0.1)", color: "var(--accent-blue)", padding: "1px 5px", borderRadius: "3px", border: "1px solid rgba(88, 166, 255, 0.2)" }}>
+                              <span style={{ fontSize: "12px", background: "rgba(88, 166, 255, 0.1)", color: "var(--accent-blue)", padding: "1px 5px", borderRadius: "3px", border: "1px solid rgba(88, 166, 255, 0.2)" }}>
                                 Most Similar
                               </span>
                             )}
                             {isMostPopular && (
-                              <span style={{ fontSize: "9px", background: "rgba(210, 153, 34, 0.1)", color: "var(--accent-yellow)", padding: "1px 5px", borderRadius: "3px", border: "1px solid rgba(210, 153, 34, 0.2)" }}>
+                              <span style={{ fontSize: "12px", background: "rgba(210, 153, 34, 0.1)", color: "var(--accent-yellow)", padding: "1px 5px", borderRadius: "3px", border: "1px solid rgba(210, 153, 34, 0.2)" }}>
                                 Most Popular
                               </span>
                             )}
@@ -334,7 +334,7 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
                             }}>
                               {Math.round(alt.confidence * 100)}% Match
                             </span>
-                            <span style={{ fontSize: "9px", color: "var(--text-muted)" }}>
+                            <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
                               Jaccard Similarity index
                             </span>
                           </div>
@@ -342,7 +342,7 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
                         <td style={{ padding: "12px 16px", color: "var(--text-secondary)", lineHeight: "1.4" }}>
                           <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                             <span>{alt.explanation}</span>
-                            <span style={{ fontSize: "9px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                            <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
                               Evidence: {alt.source === "topic_similarity" ? "✓ Shared Topics" : "✓ Shared Category Class"}
                             </span>
                           </div>
@@ -427,7 +427,7 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
                     >
                       {comp.related_repo}
                     </a>
-                    <span style={{ fontSize: "10px", background: "rgba(255,255,255,0.03)", border: "1px solid var(--border)", color: "var(--text-muted)", padding: "1px 6px", borderRadius: "4px" }}>
+                    <span style={{ fontSize: "12px", background: "rgba(255,255,255,0.03)", border: "1px solid var(--border)", color: "var(--text-muted)", padding: "1px 6px", borderRadius: "4px" }}>
                       Companion
                     </span>
                   </div>
@@ -435,7 +435,7 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
                     {comp.explanation}
                   </p>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.03)", paddingTop: "8px", marginTop: "4px", fontSize: "10px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.03)", paddingTop: "8px", marginTop: "4px", fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
                   <span>{comp.primary_language || "Language N/A"}</span>
                   <span>⭐ {comp.stars ? comp.stars.toLocaleString() : "—"}</span>
                 </div>
@@ -485,7 +485,7 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
           }}
           className="hover:opacity-90"
         >
-          {generatingReport ? "Generating Brief..." : "⚡ Generate Ecosystem Brief"}
+          {generatingReport ? "Generating Brief..." : "Generate Ecosystem Brief"}
         </button>
       </div>
 
@@ -521,7 +521,7 @@ export function EcosystemOverview({ repoId, repo }: EcosystemOverviewProps) {
                 color: "var(--text-secondary)",
                 padding: "4px 10px",
                 borderRadius: "4px",
-                fontSize: "11px",
+                fontSize: "12px",
                 cursor: "pointer"
               }}
             >

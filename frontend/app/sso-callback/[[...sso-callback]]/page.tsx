@@ -47,13 +47,13 @@ export default function SSOCallbackPage() {
           padding: "12px 16px",
           textAlign: "left",
           fontFamily: "var(--font-mono, monospace)",
-          fontSize: "11px",
+          fontSize: "12px",
           color: "#8b949e",
           lineHeight: "1.6",
         }}>
           <div style={{ color: "#3fb950" }}>✔ OAuth connection verified</div>
           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <span>⚡ Completing sign in</span>
+            <span>Completing sign in</span>
             <span className="terminal-cursor" />
           </div>
         </div>

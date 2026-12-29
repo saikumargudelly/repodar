@@ -20,7 +20,7 @@ function TrendGauge({ pct, label }: { pct: number; label: string | null }) {
   const dash = (pct / 100) * circ;
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
-      <div style={{ fontFamily: "var(--font-mono)", fontSize: "9px", color: "var(--text-muted)", letterSpacing: "0.08em" }}>◈ SIGNAL</div>
+      <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", letterSpacing: "0.08em" }}>◈ SIGNAL</div>
       <svg width="60" height="60" viewBox="0 0 60 60">
         <circle cx="30" cy="30" r={r} fill="none" stroke="var(--bg-elevated)" strokeWidth="5" />
         <circle
@@ -35,7 +35,7 @@ function TrendGauge({ pct, label }: { pct: number; label: string | null }) {
           {pct}
         </text>
       </svg>
-      <span style={{ fontSize: "9px", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.4px" }}>
+      <span style={{ fontSize: "12px", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.4px" }}>
         TRENDSCORE
       </span>
     </div>
@@ -79,12 +79,12 @@ function ScoreCard({ data }: { data: WidgetData }) {
             <span style={{ color: "var(--cyan)" }}>{data.name}</span>
           </a>
           {data.language && (
-            <span style={{ marginLeft: "8px", fontSize: "11px", background: "var(--bg-elevated)", color: "var(--text-secondary)", padding: "2px 6px" }}>
+            <span style={{ marginLeft: "8px", fontSize: "12px", background: "var(--bg-elevated)", color: "var(--text-secondary)", padding: "2px 6px" }}>
               {data.language}
             </span>
           )}
           {data.description && (
-            <p style={{ fontSize: "11px", color: "var(--text-muted)", margin: "4px 0 0", lineHeight: "1.4" }}>
+            <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "4px 0 0", lineHeight: "1.4" }}>
               {data.description.length > 75 ? data.description.slice(0, 74) + "…" : data.description}
             </p>
           )}
@@ -98,19 +98,19 @@ function ScoreCard({ data }: { data: WidgetData }) {
       {/* Star / Fork / Issue metrics row */}
       <div style={{ display: "flex", gap: "18px", marginBottom: "12px" }}>
         <div>
-          <p style={{ fontSize: "10px", color: "var(--text-muted)", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.5px", fontFamily: "var(--font-mono)" }}>STARS</p>
+          <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.5px", fontFamily: "var(--font-mono)" }}>STARS</p>
           <p style={{ fontSize: "15px", fontWeight: 700, margin: 0, color: "var(--cyan)" }}>
             {data.stars.toLocaleString()}
           </p>
         </div>
         {vel7d && (
           <div>
-            <p style={{ fontSize: "10px", color: "var(--text-muted)", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.5px", fontFamily: "var(--font-mono)" }}>THIS WEEK</p>
+            <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.5px", fontFamily: "var(--font-mono)" }}>THIS WEEK</p>
             <p style={{ fontSize: "15px", fontWeight: 700, margin: 0, color: "var(--green)" }}>{vel7d}{accelArrow}</p>
           </div>
         )}
         <div>
-          <p style={{ fontSize: "10px", color: "var(--text-muted)", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.5px", fontFamily: "var(--font-mono)" }}>FORKS</p>
+          <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.5px", fontFamily: "var(--font-mono)" }}>FORKS</p>
           <p style={{ fontSize: "15px", fontWeight: 700, margin: 0, color: "var(--text-secondary)" }}>
             {data.forks.toLocaleString()}
           </p>
@@ -123,14 +123,14 @@ function ScoreCard({ data }: { data: WidgetData }) {
           <div style={{ display: "flex", gap: "20px" }}>
             {ssPercent && (
               <div>
-                <p style={{ fontSize: "10px", color: "var(--text-muted)", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.5px", fontFamily: "var(--font-mono)" }}>SUSTAINABILITY</p>
+                <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.5px", fontFamily: "var(--font-mono)" }}>SUSTAINABILITY</p>
                 <p style={{ fontSize: "16px", fontWeight: 800, margin: 0, color: labelColor }}>{ssPercent}</p>
               </div>
             )}
           </div>
           {data.sustainability_label && (
             <span style={{
-              fontSize: "11px", fontWeight: 700, color: labelColor,
+              fontSize: "12px", fontWeight: 700, color: labelColor,
               border: `1px solid ${labelColor}`,
               padding: "2px 8px", letterSpacing: "0.5px", fontFamily: "var(--font-mono)"
             }}>
@@ -140,7 +140,7 @@ function ScoreCard({ data }: { data: WidgetData }) {
         </div>
       ) : (
         <div style={{ borderTop: "1px solid var(--border)", paddingTop: "10px" }}>
-          <p style={{ fontSize: "11px", color: "var(--text-muted)", margin: 0, fontFamily: "var(--font-mono)" }}>
+          <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: 0, fontFamily: "var(--font-mono)" }}>
             // NOT TRACKED — ADD TO GET TRENDSCORE + SUSTAINABILITY
           </p>
         </div>
@@ -152,7 +152,7 @@ function ScoreCard({ data }: { data: WidgetData }) {
           href="https://repodar.app"
           target="_blank"
           rel="noopener noreferrer"
-          style={{ fontSize: "9px", color: "var(--text-muted)", textDecoration: "none", fontFamily: "var(--font-mono)" }}
+          style={{ fontSize: "12px", color: "var(--text-muted)", textDecoration: "none", fontFamily: "var(--font-mono)" }}
         >
           powered by REPODAR ↗
         </a>
@@ -203,7 +203,7 @@ export default function WidgetPage({ params }: { params: Promise<{ owner: string
           padding: "14px 20px",
           width: "360px",
           boxSizing: "border-box",
-          fontSize: "11px",
+          fontSize: "12px",
           color: "var(--text-muted)",
           display: "flex",
           flexDirection: "column",

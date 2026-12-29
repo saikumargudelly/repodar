@@ -57,16 +57,16 @@ export function RadarTopBar({
           <span
             className="mono"
             style={{
-              fontSize: "10px",
-              fontWeight: 600,
+              fontSize: "12px",
+              fontWeight: 500,
               color: "var(--emerald)",
               background: "rgba(52, 211, 153, 0.1)",
               border: "1px solid rgba(52, 211, 153, 0.25)",
-              padding: "2px 7px",
-              borderRadius: "999px",
+              padding: "2px 8px",
+              borderRadius: "4px",
               display: "inline-flex",
               alignItems: "center",
-              gap: "5px",
+              gap: "4px",
             }}
           >
             <span
@@ -80,8 +80,8 @@ export function RadarTopBar({
             LIVE 7D PULSE
           </span>
         </h1>
-        <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "3px" }}>
-          Size = Daily Star Velocity · Color = Stage &amp; Maintainer Health · Excludes &gt;25k★ Mega-Repos
+        <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "4px" }}>
+          Size = Daily Star Velocity · Color = Stage &amp; Maintainer Health
         </div>
       </div>
 

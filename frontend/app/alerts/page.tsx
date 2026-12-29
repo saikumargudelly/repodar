@@ -7,8 +7,8 @@ import { api, AlertResponse } from "@/lib/api";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 const ALERT_TYPE_LABELS: Record<string, string> = {
-  star_spike_24h:  "⚡ 24h Star Spike",
-  star_spike_48h:  "⚡ 48h Star Spike",
+  star_spike_24h:  "24h Star Spike",
+  star_spike_48h:  "48h Star Spike",
   momentum_surge:  "▲ Momentum Surge",
   pr_surge:        "◈ PR Surge",
   new_breakout:    "◉ New Breakout",
@@ -51,19 +51,19 @@ function AlertCard({ alert, onMarkRead }: { alert: AlertResponse; onMarkRead: (i
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "6px" }}>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color, fontWeight: 700 }}>{label}</span>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color, fontWeight: 700 }}>{label}</span>
             <span style={{
               background: "var(--surface2)",
               color: "var(--text-muted)",
               fontFamily: "var(--font-mono)",
-              fontSize: "10px",
+              fontSize: "12px",
               padding: "2px 8px",
               borderRadius: "3px",
               letterSpacing: "0.04em",
             }}>
               {alert.category}
             </span>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)" }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)" }}>
               {timeAgo(alert.triggered_at)}
             </span>
             {!alert.is_read && (
@@ -95,27 +95,27 @@ function AlertCard({ alert, onMarkRead }: { alert: AlertResponse; onMarkRead: (i
 
           {alert.z_score != null && (
             <div style={{ marginTop: "6px", display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--amber)",
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--amber)",
                 background: "var(--amber, #f0a800)18", border: "1px solid var(--amber, #f0a800)44",
                 padding: "1px 7px", borderRadius: "3px", letterSpacing: "0.04em" }}>
                 {alert.z_score.toFixed(1)}σ
               </span>
               {alert.percentile != null && (
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)",
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)",
                   background: "var(--bg-elevated)", border: "1px solid var(--border)",
                   padding: "1px 7px", borderRadius: "3px" }}>
                   p{alert.percentile.toFixed(0)}
                 </span>
               )}
               {alert.is_sustained && (
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--green)",
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--green)",
                   background: "var(--green, #3fb950)18", border: "1px solid var(--green, #3fb950)44",
                   padding: "1px 7px", borderRadius: "3px" }}>
                   sustained
                 </span>
               )}
               {alert.momentum_direction && (
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)",
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)",
                   background: "var(--bg-elevated)", border: "1px solid var(--border)",
                   padding: "1px 7px", borderRadius: "3px" }}>
                   {alert.momentum_direction === "accelerating" ? "↑ accel" : alert.momentum_direction === "decelerating" ? "↓ decel" : alert.momentum_direction}
@@ -132,7 +132,7 @@ function AlertCard({ alert, onMarkRead }: { alert: AlertResponse; onMarkRead: (i
             rel="noopener noreferrer"
             style={{
               fontFamily: "var(--font-mono)",
-              fontSize: "10px",
+              fontSize: "12px",
               color: "var(--text-muted)",
               textDecoration: "none",
               padding: "4px 10px",
@@ -148,7 +148,7 @@ function AlertCard({ alert, onMarkRead }: { alert: AlertResponse; onMarkRead: (i
               onClick={() => onMarkRead(alert.id)}
               style={{
                 fontFamily: "var(--font-mono)",
-                fontSize: "10px",
+                fontSize: "12px",
                 color: "var(--text-muted)",
                 background: "transparent",
                 border: "1px solid var(--border)",
@@ -195,7 +195,7 @@ function SubscribeForm() {
 
   return (
     <div className="panel" style={{ padding: "18px 22px" }}>
-      <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-muted)", marginBottom: "12px", letterSpacing: "0.06em" }}>
+      <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", marginBottom: "12px", letterSpacing: "0.06em" }}>
         // GET WEEKLY BREAKOUT DIGEST IN YOUR INBOX
       </div>
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -237,7 +237,7 @@ function SubscribeForm() {
         </button>
       </form>
       {error && (
-        <p style={{ color: "var(--red, #ef4444)", fontFamily: "var(--font-mono)", fontSize: "11px", marginTop: "8px" }}>{error}</p>
+        <p style={{ color: "var(--red, #ef4444)", fontFamily: "var(--font-mono)", fontSize: "12px", marginTop: "8px" }}>{error}</p>
       )}
     </div>
   );
@@ -292,7 +292,7 @@ export default function AlertsPage() {
       <SubscribeForm />
 
       {/* RSS link */}
-      <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-muted)" }}>
+      <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)" }}>
         RSS feed:{" "}
         <a
           href={`${process.env.NEXT_PUBLIC_API_URL ?? ""}/feed.xml`}
@@ -334,7 +334,7 @@ export default function AlertsPage() {
             style={{
               marginLeft: "auto",
               fontFamily: "var(--font-mono)",
-              fontSize: "11px",
+              fontSize: "12px",
               color: "var(--text-muted)",
               background: "transparent",
               border: "1px solid var(--border)",
@@ -354,7 +354,7 @@ export default function AlertsPage() {
           style={{
             marginLeft: unreadCount > 0 ? "10px" : "auto",
             fontFamily: "var(--font-mono)",
-            fontSize: "11px",
+            fontSize: "12px",
             color: "var(--accent-blue)",
             background: "transparent",
             border: "1px solid var(--accent-blue)",

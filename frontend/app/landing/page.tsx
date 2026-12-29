@@ -147,7 +147,7 @@ export default function LandingPage() {
           --accent-green: #3fb950;
           --accent-red: #f85149;
           --brand-grad: linear-gradient(135deg, #d29922 0%, #b07e15 100%);
-          --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
           font-family: var(--font-sans);
           background-color: var(--bg-primary);
@@ -200,15 +200,15 @@ export default function LandingPage() {
         /* Hero */
         .ld-hero { text-align: center; margin-bottom: 56px; position: relative; }
         .ld-badge {
-          display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 600;
+          display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500;
           color: var(--text-muted); background: var(--bg-surface); border: 1px solid var(--border);
-          padding: 4px 10px; border-radius: 100px; margin-bottom: 18px; text-transform: uppercase;
-          letter-spacing: 0.05em;
+          padding: 4px 12px; border-radius: 4px; margin-bottom: 16px; text-transform: uppercase;
+          letter-spacing: 0.04em;
         }
         .ld-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-green); }
         .ld-h1 {
-          font-size: 44px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em;
-          margin: 0 auto 18px; color: #ffffff; max-width: 820px;
+          font-size: 44px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em;
+          margin: 0 auto 16px; color: #ffffff; max-width: 880px; text-wrap: balance;
         }
         .ld-h1 em { font-style: normal; color: var(--accent-yellow); }
         @media (max-width: 768px) {
@@ -259,7 +259,7 @@ export default function LandingPage() {
         }
         .ld-tab {
           background: transparent; border: none; color: var(--text-secondary);
-          font-size: 11px; font-weight: 600; padding: 6px 12px; border-radius: 6px;
+          font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 6px;
           cursor: pointer; transition: all 0.15s;
         }
         .ld-tab:hover { color: #ffffff; }
@@ -273,15 +273,19 @@ export default function LandingPage() {
           background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
           overflow-x: auto; width: 100%; box-shadow: 0 4px 20px rgba(0,0,0,0.15);
         }
-        .ld-table { width: 100%; border-collapse: collapse; text-align: left; min-width: 500px; }
+        .ld-table { width: 100%; border-collapse: collapse; text-align: left; }
         .ld-th {
-          padding: 10px 14px; font-size: 10px; font-weight: 700; color: var(--text-muted);
+          padding: 12px 12px; font-size: 12px; font-weight: 500; color: var(--text-muted);
           border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.03em;
         }
         .ld-tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
         .ld-tr:hover { background: rgba(255, 255, 255, 0.015); }
         .ld-tr:last-child { border-bottom: none; }
-        .ld-td { padding: 10px 14px; font-size: 12px; color: var(--text-secondary); vertical-align: middle; }
+        .ld-td { padding: 12px 12px; font-size: 12px; color: var(--text-secondary); vertical-align: middle; font-variant-numeric: tabular-nums; }
+        @media (max-width: 640px) {
+          .ld-col-rank { display: none; }
+          .ld-th, .ld-td { padding: 8px 8px; }
+        }
         .ld-repo-link { font-weight: 600; color: #ffffff; text-decoration: none; transition: color 0.15s; }
         .ld-repo-link:hover { color: var(--accent-yellow); }
 
@@ -311,8 +315,8 @@ export default function LandingPage() {
           background: var(--bg-primary);
           border: 1px solid var(--border);
           border-radius: 6px;
-          font-family: monospace;
-          font-size: 10px;
+          font-family: var(--font-mono);
+          font-size: 12px;
           color: var(--text-muted);
           padding: 2px 10px;
           user-select: none;
@@ -340,7 +344,7 @@ export default function LandingPage() {
           background: rgba(63, 185, 80, 0.1);
           border: 1px solid rgba(63, 185, 80, 0.2);
           color: var(--accent-green);
-          font-size: 9px;
+          font-size: 12px;
           font-weight: 700;
           padding: 1px 6px;
           border-radius: 4px;
@@ -359,13 +363,13 @@ export default function LandingPage() {
           padding: 10px;
         }
         .ld-mock-stat-label {
-          font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.02em;
+          font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.02em;
         }
         .ld-mock-stat-val {
           font-size: 14px; font-weight: 800; color: #ffffff; margin-top: 2px;
         }
         .ld-mock-stat-trend {
-          font-size: 9px; color: var(--accent-green); font-weight: 600; margin-top: 1px;
+          font-size: 12px; color: var(--accent-green); font-weight: 600; margin-top: 1px;
         }
 
         .ld-mock-intel {
@@ -375,12 +379,12 @@ export default function LandingPage() {
           padding: 12px;
         }
         .ld-mock-intel-title {
-          font-size: 9px; font-weight: 700; color: var(--accent-yellow);
+          font-size: 12px; font-weight: 700; color: var(--accent-yellow);
           text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;
           display: flex; align-items: center; gap: 4px;
         }
         .ld-mock-intel-text {
-          font-size: 11px; color: var(--text-secondary); line-height: 1.5;
+          font-size: 12px; color: var(--text-secondary); line-height: 1.5;
         }
 
         .ld-mock-categories { display: flex; flex-direction: column; gap: 8px; }
@@ -394,8 +398,8 @@ export default function LandingPage() {
           gap: 6px;
         }
         .ld-mock-cat-header { display: flex; justify-content: space-between; align-items: center; }
-        .ld-mock-cat-name { font-size: 11px; font-weight: 700; color: #ffffff; }
-        .ld-mock-cat-growth { font-size: 10px; font-weight: 600; color: var(--accent-green); }
+        .ld-mock-cat-name { font-size: 12px; font-weight: 700; color: #ffffff; }
+        .ld-mock-cat-growth { font-size: 12px; font-weight: 600; color: var(--accent-green); }
         .ld-mock-progress-bg {
           height: 3px; background: var(--bg-primary); border-radius: 2px; overflow: hidden; width: 100%;
         }
@@ -419,11 +423,11 @@ export default function LandingPage() {
           border: 1px dashed var(--border);
           border-radius: 6px;
           padding: 6px 10px;
-          font-family: monospace;
-          font-size: 10px;
+          font-family: var(--font-mono);
+          font-size: 12px;
         }
         .ld-mock-alert-badge {
-          font-size: 8px;
+          font-size: 12px;
           font-weight: 700;
           padding: 1px 4px;
           border-radius: 4px;
@@ -513,7 +517,7 @@ export default function LandingPage() {
         }
         .ld-footer-col { display: flex; flex-direction: column; gap: 12px; }
         .ld-footer-col-title {
-          font-size: 11px; font-weight: 700; color: #ffffff;
+          font-size: 12px; font-weight: 700; color: #ffffff;
           text-transform: uppercase; letter-spacing: 0.05em;
         }
         .ld-footer-col-links { display: flex; flex-direction: column; gap: 8px; }
@@ -530,7 +534,7 @@ export default function LandingPage() {
           flex-wrap: wrap;
           gap: 16px;
           color: var(--text-muted);
-          font-size: 11px;
+          font-size: 12px;
         }
         .ld-footer-telemetry { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
         .ld-telemetry-item { display: inline-flex; align-items: center; gap: 4px; }
@@ -667,18 +671,18 @@ export default function LandingPage() {
                 <table className="ld-table">
                   <thead>
                     <tr>
-                      <th className="ld-th" style={{ width: "8%" }}>#</th>
+                      <th className="ld-th ld-col-rank" style={{ width: "8%" }}>#</th>
                       <th className="ld-th" style={{ width: "45%" }}>Repository</th>
                       <th className="ld-th" style={{ width: "25%" }}>
                         <span
                           style={{ cursor: "help", borderBottom: "1px dotted var(--text-muted)" }}
                           title="Overall maintenance health rating based on active contributor trends, issue closures, and release frequency."
                         >
-                          Sustainability
+                          Health
                         </span>
-                        <Link href="/docs#sustainability" style={{ marginLeft: "4px", fontSize: "10px", color: "var(--accent-yellow)", textDecoration: "none" }}>(?)</Link>
+                        <Link href="/docs#sustainability" style={{ marginLeft: "4px", fontSize: "12px", color: "var(--accent-yellow)", textDecoration: "none" }}>(?)</Link>
                       </th>
-                      <th className="ld-th" style={{ width: "22%" }}>
+                      <th className="ld-th" style={{ width: "22%", textAlign: "right" }}>
                         {rows[0]?.metricLabel || "Metric"}
                       </th>
                     </tr>
@@ -686,21 +690,21 @@ export default function LandingPage() {
                   <tbody>
                     {rows.slice(0, 8).map((row, idx) => (
                       <tr key={row.repo_id || idx} className="ld-tr">
-                        <td className="ld-td" style={{ fontWeight: 600, color: "var(--text-muted)" }}>
+                        <td className="ld-td ld-col-rank" style={{ fontWeight: 600, color: "var(--text-muted)" }}>
                           {idx + 1}
                         </td>
                         <td className="ld-td">
                           <Link href={`/repo/${row.owner}/${row.name}`} className="ld-repo-link">
                             {row.owner}/{row.name}
                           </Link>
-                          <div style={{ fontSize: "10px", color: "var(--text-muted)", marginTop: "2px" }}>
+                          <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
                             {row.category}{row.language ? ` • ${row.language}` : ""}
                           </div>
                         </td>
                         <td className="ld-td">
                           <HealthBadge label={row.sustainabilityLabel} />
                         </td>
-                        <td className="ld-td" style={{ fontWeight: 700, color: "var(--text-primary)" }}>
+                        <td className="ld-td" style={{ fontWeight: 600, color: "var(--text-primary)", textAlign: "right", whiteSpace: "nowrap" }}>
                           {row.metricValue}
                         </td>
                       </tr>
@@ -717,7 +721,7 @@ export default function LandingPage() {
               )}
             </div>
 
-            <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "10px" }}>
+            <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "10px" }}>
               Click any repository to inspect star velocity, acceleration, and maintenance health.
             </div>
           </div>
@@ -768,7 +772,7 @@ export default function LandingPage() {
                       {overviewLoading
                         ? "Loading…"
                         : overview && overview.discovered_repos > 0
-                          ? `+${overview.discovered_repos} discovered`
+                          ? `+${overview.discovered_repos.toLocaleString("en-US")} discovered`
                           : "Active tracked"}
                     </div>
                   </div>
@@ -828,7 +832,7 @@ export default function LandingPage() {
               {/* Live Category metrics list */}
               <div className="ld-mock-categories">
                 <div
-                  style={{ fontSize: "10px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.02em", marginBottom: "4px" }}
+                  style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.02em", marginBottom: "4px" }}
                 >
                   Category Accelerations
                 </div>
@@ -851,12 +855,12 @@ export default function LandingPage() {
                         </span>
                       </div>
                       <div className="ld-mock-progress-bg">
-                        <div className="ld-mock-progress-bar" style={{ width: `${Math.min(100, Math.max(10, cat.trend_composite * 100))}%` }} />
+                        <div className="ld-mock-progress-bar" style={{ width: `${Math.min(100, Math.max(10, cat.trend_composite * 100))}%`, background: cat.mom_growth_pct >= 0 ? "var(--accent-yellow)" : "var(--accent-red)" }} />
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
                     Category growth metrics will appear after ingestion completes.
                   </div>
                 )}
@@ -864,7 +868,7 @@ export default function LandingPage() {
 
               {/* Live Radar Event Stream */}
               <div className="ld-mock-alerts">
-                <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.02em", marginBottom: "2px" }}>
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.02em", marginBottom: "2px" }}>
                   Recent Breakout Signals
                 </div>
                 {alertsLoading ? (
@@ -874,26 +878,35 @@ export default function LandingPage() {
                     ))}
                   </div>
                 ) : alertsError ? (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "11px", color: "var(--text-muted)" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12px", color: "var(--text-muted)" }}>
                     <span>Live telemetry is temporarily unreachable. Retry.</span>
                     <button onClick={retrySnapshot} disabled={snapshotFetching} className="ld-btn-ghost" style={{ border: "1px solid var(--border)", padding: "2px 8px" }}>
                       {snapshotFetching ? "Retrying…" : "Retry"}
                     </button>
                   </div>
                 ) : recentAlerts && recentAlerts.length > 0 ? (
-                  recentAlerts.slice(0, 3).map((alert) => (
-                    <div key={alert.id} className="ld-mock-alert-row">
-                      <span className="ld-mock-alert-badge">{alert.alert_type.replace(/_/g, " ")}</span>
-                      <Link href={`/repo/${alert.owner}/${alert.name}`} className="ld-mock-alert-repo">
-                        {alert.owner}/{alert.name}
-                      </Link>
-                      <span className="ld-mock-alert-details">
-                        {Number.isFinite(alert.metric_value) ? alert.metric_value.toFixed(2) : `${alert.window_days}d`}
-                      </span>
-                    </div>
-                  ))
+                  (() => {
+                    const seenNames = new Set<string>();
+                    const uniqueAlerts = recentAlerts.filter((a) => {
+                      const key = (a.name || "").trim().toLowerCase();
+                      if (!key || seenNames.has(key)) return false;
+                      seenNames.add(key);
+                      return true;
+                    });
+                    return uniqueAlerts.slice(0, 3).map((alert) => (
+                      <div key={alert.id} className="ld-mock-alert-row">
+                        <span className="ld-mock-alert-badge">{alert.alert_type.replace(/_/g, " ")}</span>
+                        <Link href={`/repo/${alert.owner}/${alert.name}`} className="ld-mock-alert-repo">
+                          {alert.owner}/{alert.name}
+                        </Link>
+                        <span className="ld-mock-alert-details">
+                          {Number.isFinite(alert.metric_value) ? alert.metric_value.toFixed(2) : `${alert.window_days}d`}
+                        </span>
+                      </div>
+                    ));
+                  })()
                 ) : (
-                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
                     No recent alerts triggered.
                   </div>
                 )}
@@ -998,7 +1011,7 @@ export default function LandingPage() {
                 <a href="https://github.com/saikumargudelly/repodar" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
                 <a href="https://x.com/g_saikumar_" target="_blank" rel="noopener noreferrer">X (Twitter)</a>
                 <a href="https://www.linkedin.com/in/saikumar-gudelly" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "4px" }}>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
                   Built by <span style={{ color: "#ffffff", fontWeight: 600 }}>Saikumar Gudelly</span>
                 </span>
               </div>

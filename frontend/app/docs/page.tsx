@@ -99,7 +99,7 @@ export default function DocsPage() {
         }
         .ld-metric-type {
           font-family: monospace;
-          font-size: 11px;
+          font-size: 12px;
           color: var(--text-muted);
           background: var(--bg-elevated);
           padding: 2px 8px;
@@ -116,12 +116,12 @@ export default function DocsPage() {
           border-radius: 6px;
           padding: 12px 16px;
           font-family: monospace;
-          font-size: 11px;
+          font-size: 12px;
           color: var(--text-primary);
           overflow-x: auto;
         }
         .ld-metric-math-title {
-          font-size: 10px;
+          font-size: 12px;
           font-weight: 700;
           color: var(--text-muted);
           text-transform: uppercase;
@@ -137,7 +137,7 @@ export default function DocsPage() {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          font-size: 11px;
+          font-size: 12px;
           color: var(--text-muted);
         }
         .ld-footer-links { display: flex; gap: 16px; }

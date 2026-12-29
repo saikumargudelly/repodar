@@ -41,7 +41,7 @@ export function AlertRulesManager() {
         <button
           onClick={() => setShowCreate(!showCreate)}
           className="btn-cyber btn-cyber-cyan"
-          style={{ height: "26px", fontSize: "11px", padding: "0 10px" }}
+          style={{ height: "26px", fontSize: "12px", padding: "0 10px" }}
         >
           {showCreate ? "Cancel" : "Add Webhook"}
         </button>
@@ -62,7 +62,7 @@ export function AlertRulesManager() {
                   <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: rule.is_active ? "var(--accent-green)" : "var(--text-muted)", boxShadow: rule.is_active ? "0 0 6px var(--accent-green)" : "none" }} />
                   <span style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "13px" }}>{rule.name}</span>
                 </div>
-                <div style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>
+                <div style={{ fontSize: "12px", fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>
                   Trigger: <span style={{ color: "var(--text-primary)", background: "rgba(255,255,255,0.04)", padding: "2px 4px", borderRadius: "3px" }}>{rule.condition}</span>
                   <span style={{ margin: "0 8px" }}>|</span>Channels: <span style={{ color: "var(--text-secondary)" }}>{rule.channels.join(", ")}</span>
                 </div>
@@ -128,7 +128,7 @@ function CreateAlertForm({ token, onSuccess }: { token: string | null; onSuccess
       <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "12px" }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
           <div>
-            <label style={{ display: "block", fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px" }}>Rule Name</label>
+            <label style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", marginBottom: "6px" }}>Rule Name</label>
             <input
               type="text"
               value={name}
@@ -139,7 +139,7 @@ function CreateAlertForm({ token, onSuccess }: { token: string | null; onSuccess
             />
           </div>
           <div>
-            <label style={{ display: "block", fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px" }}>Condition</label>
+            <label style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", marginBottom: "6px" }}>Condition</label>
             <select
               value={condition}
               onChange={(e) => setCondition(e.target.value)}
@@ -153,7 +153,7 @@ function CreateAlertForm({ token, onSuccess }: { token: string | null; onSuccess
           </div>
         </div>
         <div>
-          <label style={{ display: "block", fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px" }}>Webhook URL (Optional)</label>
+          <label style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", marginBottom: "6px" }}>Webhook URL (Optional)</label>
           <input
             type="url"
             value={url}

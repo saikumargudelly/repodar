@@ -118,7 +118,7 @@ export default function DevPage() {
         </div>
         {createMutation.isError && (
           <div style={{ padding: "0 20px 16px", fontFamily: "var(--font-mono)",
-            color: "var(--pink)", fontSize: "11px" }}>✕ FAILED TO CREATE KEY</div>
+            color: "var(--pink)", fontSize: "12px" }}>✕ FAILED TO CREATE KEY</div>
         )}
       </div>
 
@@ -132,7 +132,7 @@ export default function DevPage() {
 
       {!isLoading && allKeys.length === 0 && (
         <div className="panel" style={{ textAlign: "center", padding: "40px 20px" }}>
-          <div style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: "11px",
+          <div style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)", fontSize: "12px",
             letterSpacing: "0.08em" }}>
             // NO API KEYS YET — GENERATE ONE ABOVE
           </div>
@@ -157,13 +157,13 @@ export default function DevPage() {
                         fontWeight: 600, color: "var(--text-primary)" }}>{key.name}</span>
                       <TierBadge tier={key.tier} />
                       {!key.is_active && (
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: "9px",
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px",
                           color: "var(--pink)", background: "var(--pink)18",
                           border: "1px solid var(--pink)", padding: "1px 6px",
                           letterSpacing: "0.08em", fontWeight: 700 }}>REVOKED</span>
                       )}
                     </div>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px",
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px",
                       color: "var(--text-muted)" }}>
                       Created {new Date(key.created_at).toLocaleDateString()}
                       {key.last_used_at && ` · last used ${new Date(key.last_used_at).toLocaleDateString()}`}
@@ -172,7 +172,7 @@ export default function DevPage() {
                   {key.is_active && (
                     <button onClick={() => revokeMutation.mutate(key.id)}
                       disabled={revokeMutation.isPending}
-                      className="btn-cyber" style={{ padding: "5px 12px", fontSize: "10px",
+                      className="btn-cyber" style={{ padding: "5px 12px", fontSize: "12px",
                         borderColor: "var(--pink)", color: "var(--pink)" }}>
                       REVOKE
                     </button>
@@ -187,7 +187,7 @@ export default function DevPage() {
                 </div>
                 {key.day_limit > 0 && (
                   <div style={{ padding: "0 20px 16px" }}>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: "10px",
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px",
                       color: "var(--text-muted)", marginBottom: "4px", letterSpacing: "0.06em" }}>
                       DAILY USAGE: {pct.toFixed(1)}%
                     </div>
@@ -221,7 +221,7 @@ export default function DevPage() {
             </div>
             <div style={{ background: "var(--amber)18", border: "1px solid var(--amber)",
               padding: "10px 14px", fontFamily: "var(--font-mono)", color: "var(--amber)",
-              fontSize: "11px", marginBottom: "16px", letterSpacing: "0.04em" }}>
+              fontSize: "12px", marginBottom: "16px", letterSpacing: "0.04em" }}>
               ⚠ COPY THIS KEY NOW — IT WILL NEVER BE SHOWN AGAIN
             </div>
             <div style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)",
@@ -257,13 +257,13 @@ export default function DevPage() {
             <div key={path} style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
               <span style={{ padding: "2px 6px", background: "var(--cyan)18",
                 color: "var(--cyan)", fontFamily: "var(--font-mono)", fontWeight: 700,
-                fontSize: "10px", flexShrink: 0, marginTop: "1px", letterSpacing: "0.04em" }}>
+                fontSize: "12px", flexShrink: 0, marginTop: "1px", letterSpacing: "0.04em" }}>
                 {method}
               </span>
               <code style={{ fontFamily: "var(--font-mono)", color: "var(--text-primary)",
-                fontSize: "11px", minWidth: "260px" }}>{path}</code>
+                fontSize: "12px", minWidth: "260px" }}>{path}</code>
               <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)",
-                fontSize: "11px" }}>{desc}</span>
+                fontSize: "12px" }}>{desc}</span>
             </div>
           ))}
         </div>
@@ -278,7 +278,7 @@ function TierBadge({ tier }: { tier: string }) {
     tier === "pro" ? "var(--cyan)" :
     "var(--text-muted)";
   return (
-    <span style={{ fontFamily: "var(--font-mono)", fontSize: "9px", fontWeight: 700,
+    <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 700,
       color, border: `1px solid ${color}`, padding: "1px 6px",
       letterSpacing: "0.06em", textTransform: "uppercase" }}>
       {tier}
@@ -289,12 +289,12 @@ function TierBadge({ tier }: { tier: string }) {
 function UsageStat({ label, value, of: ofValue, warn = false }: { label: string; value: string; of?: string; warn?: boolean }) {
   return (
     <div>
-      <div style={{ fontFamily: "var(--font-mono)", fontSize: "9px", color: "var(--text-muted)",
+      <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)",
         marginBottom: "2px", letterSpacing: "0.06em" }}>{label}</div>
       <div style={{ fontFamily: "var(--font-mono)", fontSize: "15px", fontWeight: 700,
         color: warn ? "var(--pink)" : "var(--text-primary)" }}>
         {value}
-        {ofValue && <span style={{ fontSize: "11px", fontWeight: 400,
+        {ofValue && <span style={{ fontSize: "12px", fontWeight: 400,
           color: "var(--text-muted)" }}> / {ofValue}</span>}
       </div>
     </div>

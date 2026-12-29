@@ -49,7 +49,7 @@ export function MetricCard({
         <div>
           <div 
             style={{ 
-              fontSize: "11px", 
+              fontSize: "12px", 
               color: "var(--text-muted)", 
               fontWeight: 600, 
               textTransform: "uppercase", 
@@ -135,7 +135,7 @@ export function MetricCard({
         
         <div 
           style={{ 
-            fontSize: "10px", 
+            fontSize: "12px", 
             color: "var(--text-muted)", 
             fontFamily: "var(--font-mono)",
             opacity: 0.7,
@@ -169,7 +169,7 @@ export function MetricCard({
         <div>
           <div 
             style={{ 
-              fontSize: "10px", 
+              fontSize: "12px", 
               color: "var(--accent-yellow)", 
               fontWeight: 700, 
               textTransform: "uppercase", 
@@ -216,20 +216,20 @@ export function MetricCard({
             </button>
           </div>
           
-          <div style={{ fontSize: "11.5px", color: "var(--text-primary)", lineHeight: "1.45", fontWeight: 500 }}>
+          <div style={{ fontSize: "12px", color: "var(--text-primary)", lineHeight: "1.45", fontWeight: 500 }}>
             {tooltip}
           </div>
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--border)", paddingTop: "8px", marginTop: "8px" }}>
-          <span style={{ fontSize: "9px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
             {source.replace("Based on: ", "")}
           </span>
           {docsHash && (
             <Link 
               href={`/docs#${docsHash}`}
               style={{
-                fontSize: "9.5px",
+                fontSize: "12px",
                 color: "var(--cyan)",
                 textDecoration: "none",
                 display: "inline-flex",

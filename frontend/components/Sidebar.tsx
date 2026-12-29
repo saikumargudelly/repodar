@@ -93,9 +93,9 @@ const WeeklyIcon = (
 );
 
 const ProfileIcon = (
-  <svg width="17" height="17" viewBox="0 0 14 14" fill="none" className="nav-icon-profile">
-    <circle cx="7" cy="5" r="2.5" stroke="currentColor" strokeWidth="1.4"/>
-    <path d="M2 12c0-2.21 2.24-4 5-4s5 1.79 5 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="nav-icon-profile">
+    <circle cx="12" cy="8" r="4"/>
+    <path d="M4 20c0-3.87 3.58-7 8-7s8 3.13 8 7"/>
   </svg>
 );
 
@@ -156,11 +156,10 @@ export function Sidebar() {
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  // Auto-collapse sidebar on tablet or /radar (56px icon rail)
+  // Auto-collapse sidebar on tablet only; keep user's state consistent across routes
   useEffect(() => {
-    if (isTablet || pathname.startsWith("/radar")) setCollapsed(true);
-    else if (!isMobile) setCollapsed(false);
-  }, [isTablet, isMobile, pathname]);
+    if (isTablet) setCollapsed(true);
+  }, [isTablet]);
 
   // Sync --sidebar-width CSS var
   useEffect(() => {
@@ -256,7 +255,7 @@ export function Sidebar() {
           }}
         >
           <span style={{ fontFamily: "var(--font-sans)", fontWeight: 700, fontSize: "15px", letterSpacing: "0.01em", color: "var(--text-primary)", whiteSpace: "nowrap" }}>Repodar</span>
-          <span style={{ fontFamily: "var(--font-sans)", fontSize: "11px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>GitHub AI Radar</span>
+          <span style={{ fontFamily: "var(--font-sans)", fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>GitHub AI Radar</span>
         </div>
         {/* Close button on mobile */}
         {isMobile && (
@@ -269,17 +268,18 @@ export function Sidebar() {
       </div>
 
       {/* Search shortcut button (command palette) */}
-      <div style={{ padding: "0 10px", margin: "8px 0" }}>
+      <div style={{ padding: "0 8px", margin: "8px 0" }}>
         <button
           onClick={() => setCommandPaletteOpen(true)}
           style={{
             display: "flex",
             alignItems: "center",
             width: "100%",
-            padding: "8px 10px",
+            height: collapsed && !isMobile ? "40px" : undefined,
+            padding: collapsed && !isMobile ? "0" : "8px 12px",
             background: "rgba(255,255,255,0.03)",
             border: "1px solid var(--border)",
-            borderRadius: "6px",
+            borderRadius: "8px",
             color: "var(--text-muted)",
             fontSize: "12.5px",
             cursor: "pointer",
@@ -292,16 +292,16 @@ export function Sidebar() {
           onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.03)"; e.currentTarget.style.borderColor = "var(--border)"; }}
         >
           {collapsed && !isMobile ? (
-            <span>🔍</span>
+            <span style={{ display: "inline-flex", alignItems: "center" }}>{SearchIcon}</span>
           ) : (
             <>
-              <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>🔍 <span style={{ color: "var(--text-muted)" }}>Search...</span></span>
+              <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>{SearchIcon} <span style={{ color: "var(--text-muted)" }}>Search...</span></span>
               <kbd style={{
                 background: "rgba(255,255,255,0.08)",
                 border: "1px solid var(--border)",
-                borderRadius: "3px",
-                padding: "1px 5px",
-                fontSize: "9px",
+                borderRadius: "4px",
+                padding: "2px 4px",
+                fontSize: "12px",
                 fontFamily: "var(--font-mono)",
                 color: "var(--text-secondary)",
                 lineHeight: 1
@@ -323,20 +323,22 @@ export function Sidebar() {
               href={item.href}
               className={`sidebar-nav-link ${isActive ? "active" : ""}`}
               style={{
-                padding: collapsed && !isMobile ? "9px 0" : "9px 12px",
+                width: "100%",
+                height: collapsed && !isMobile ? "40px" : undefined,
+                padding: collapsed && !isMobile ? "0" : "8px 12px",
                 fontWeight: isActive ? 500 : 400,
                 color: isActive ? "var(--text-primary)" : "var(--text-secondary)",
                 background: isActive ? "rgba(255, 255, 255, 0.035)" : "transparent",
                 justifyContent: collapsed && !isMobile ? "center" : "flex-start",
               }}
             >
-              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", color: isActive ? "var(--text-primary)" : "var(--text-muted)", flexShrink: 0, width: "17px" }}>
+              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", color: isActive ? "var(--text-primary)" : "var(--text-muted)", flexShrink: 0, width: "17px", height: "17px" }}>
                 {item.icon}
               </span>
-              <span className="sidebar-label" style={{ flex: 1, fontFamily: "var(--font-sans)", fontSize: "13px", letterSpacing: "0" }}>{item.label}</span>
+              <span className="sidebar-label" style={{ flex: collapsed && !isMobile ? 0 : 1, fontFamily: "var(--font-sans)", fontSize: "13px", letterSpacing: "0" }}>{item.label}</span>
               {badgeText && (
                 <span style={{
-                  fontSize: "10px",
+                  fontSize: "12px",
                   fontWeight: 600,
                   padding: collapsed && !isMobile ? "0" : (badgeText === "β" ? "1px 5px" : "2px 8px"),
                   borderRadius: "10px",
@@ -373,14 +375,22 @@ export function Sidebar() {
         {/* More Tools Dropdown and Trigger */}
         <div ref={moreToolsMenuRef} style={{ position: "relative", width: "100%" }}>
           <button
-            onClick={() => setMoreToolsMenuOpen(!moreToolsMenuOpen)}
+            onClick={() => {
+              if (collapsed && !isMobile) {
+                setCollapsed(false);
+                setMoreToolsMenuOpen(true);
+              } else {
+                setMoreToolsMenuOpen(!moreToolsMenuOpen);
+              }
+            }}
             className={`sidebar-nav-link ${moreToolsMenuOpen ? "active" : ""}`}
             style={{
               width: "100%",
+              height: collapsed && !isMobile ? "40px" : undefined,
               border: "none",
               background: moreToolsMenuOpen ? "rgba(255, 255, 255, 0.035)" : "transparent",
               cursor: "pointer",
-              padding: collapsed && !isMobile ? "9px 0" : "9px 12px",
+              padding: collapsed && !isMobile ? "0" : "8px 12px",
               fontWeight: 400,
               color: "var(--text-secondary)",
               display: "flex",
@@ -389,7 +399,7 @@ export function Sidebar() {
               transition: "background 0.15s, color 0.15s",
             }}
           >
-            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", flexShrink: 0, width: "17px" }}>
+            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", flexShrink: 0, width: "17px", height: "17px" }}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="4" y="4" width="6" height="6" rx="1" />
                 <rect x="14" y="4" width="6" height="6" rx="1" />
@@ -397,9 +407,9 @@ export function Sidebar() {
                 <polygon points="14 17 17 14 20 17 17 20" />
               </svg>
             </span>
-            <span className="sidebar-label" style={{ flex: 1, fontFamily: "var(--font-sans)", fontSize: "13px", letterSpacing: "0", textAlign: "left", marginLeft: collapsed && !isMobile ? "0" : "10px", display: collapsed && !isMobile ? "none" : "block" }}>More Tools</span>
+            <span className="sidebar-label" style={{ flex: collapsed && !isMobile ? 0 : 1, fontFamily: "var(--font-sans)", fontSize: "13px", letterSpacing: "0", textAlign: "left", marginLeft: collapsed && !isMobile ? "0" : "12px", display: collapsed && !isMobile ? "none" : "block" }}>More Tools</span>
             {!collapsed && (
-              <span style={{ fontSize: "9px", color: "var(--text-muted)", marginRight: "4px" }}>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", marginRight: "4px" }}>
                 {moreToolsMenuOpen ? "▼" : "▶"}
               </span>
             )}
@@ -611,7 +621,7 @@ export function Sidebar() {
               </span>
               <span style={{
                 fontFamily: "var(--font-sans)",
-                fontSize: "11px",
+                fontSize: "12px",
                 color: "var(--text-muted)",
                 whiteSpace: "nowrap",
                 marginTop: "1px",
@@ -674,7 +684,7 @@ export function Sidebar() {
                 <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-sans)" }}>
                   {profileName}
                 </div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-sans)", marginTop: "1px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <div style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "var(--font-sans)", marginTop: "1px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {profileEmail}
                 </div>
               </div>
@@ -772,22 +782,31 @@ export function Sidebar() {
       )}
 
       {authLoaded && !userId && (
-        <div style={{ borderTop: "1px solid var(--border)", padding: collapsed && !isMobile ? "12px 6px 36px 6px" : "16px 12px 36px 12px", flexShrink: 0 }}>
+        <div style={{ borderTop: "1px solid var(--border)", padding: collapsed && !isMobile ? "12px 8px 36px 8px" : "16px 12px 36px 12px", flexShrink: 0 }}>
           <Link
             href="/sign-in"
+            aria-label="Sign In"
             style={{
-              display: "block",
-              textAlign: "center",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              height: collapsed && !isMobile ? "40px" : undefined,
               fontSize: "12px",
               fontWeight: 600,
-              padding: "8px 12px",
-              borderRadius: "6px",
+              padding: collapsed && !isMobile ? "0" : "8px 12px",
+              borderRadius: "8px",
               background: "linear-gradient(135deg, #d29922 0%, #b07e15 100%)",
               color: "var(--bg-primary)",
               textDecoration: "none",
             }}
           >
-            {collapsed && !isMobile ? "🔑" : "Sign In"}
+            {collapsed && !isMobile ? (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                <polyline points="10 17 15 12 10 7" />
+                <line x1="15" y1="12" x2="3" y2="12" />
+              </svg>
+            ) : "Sign In"}
           </Link>
         </div>
       )}
@@ -800,8 +819,8 @@ export function Sidebar() {
         .sidebar-nav-link {
           display: flex;
           align-items: center;
-          gap: 10px;
-          font-size: 11px;
+          gap: 0;
+          font-size: 12px;
           text-decoration: none;
           transition: background 0.13s, color 0.13s, padding 0.25s ease, border-left 0.25s ease;
           position: relative;
@@ -927,9 +946,10 @@ export function Sidebar() {
           transition: opacity 0.2s ease, max-width 0.25s ease, margin-left 0.25s ease;
           max-width: 160px;
           opacity: 1;
-          margin-left: 10px;
+          margin-left: 12px;
         }
         .sidebar-collapsed .sidebar-label {
+          display: none;
           max-width: 0;
           opacity: 0;
           margin-left: 0;

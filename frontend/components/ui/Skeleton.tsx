@@ -30,10 +30,6 @@ export function ShimmerBox({ width = "100%", height = 16, borderRadius = 6, styl
         width,
         height,
         borderRadius,
-        background: "var(--bg-elevated)",
-        backgroundImage: "linear-gradient(90deg, var(--bg-elevated) 25%, var(--bg-dim) 50%, var(--bg-elevated) 75%)",
-        backgroundSize: "800px 100%",
-        animation: "skeleton-shimmer 1.4s ease-in-out infinite",
         flexShrink: 0,
         ...style,
       }}
@@ -45,29 +41,24 @@ export function ShimmerBox({ width = "100%", height = 16, borderRadius = 6, styl
 
 function KpiSkeleton() {
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-        gap: "12px",
-      }}
-    >
+    <div className="stat-grid" style={{ gap: "12px" }}>
       {Array.from({ length: 4 }).map((_, i) => (
         <div
           key={i}
           style={{
             border: "1px solid var(--border)",
-            borderRadius: "12px",
-            padding: "16px 18px",
+            borderRadius: "var(--card-radius)",
+            padding: "16px",
             display: "flex",
             flexDirection: "column",
-            gap: "10px",
+            gap: "8px",
             background: "var(--bg-surface)",
+            minWidth: 0,
           }}
         >
-          <ShimmerBox width="55%" height={10} />
-          <ShimmerBox width="40%" height={26} />
-          <ShimmerBox width="70%" height={9} />
+          <ShimmerBox width="55%" height={12} />
+          <ShimmerBox width="45%" height={28} />
+          <ShimmerBox width="70%" height={12} />
         </div>
       ))}
     </div>
@@ -76,43 +67,38 @@ function KpiSkeleton() {
 
 function TableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
       {/* Header row */}
-      <div
-        style={{
-          display: "flex",
-          gap: "16px",
-          padding: "9px 12px",
-          borderBottom: "1px solid var(--border)",
-        }}
-      >
-        <ShimmerBox width={28} height={10} />
-        <ShimmerBox width="30%" height={10} />
-        <ShimmerBox width="15%" height={10} style={{ marginLeft: "auto" }} />
-        <ShimmerBox width="12%" height={10} />
-        <ShimmerBox width="10%" height={10} />
+      <div className="skeleton-table-row" style={{ padding: "8px 16px" }}>
+        <ShimmerBox width={24} height={12} />
+        <ShimmerBox width="35%" height={12} />
+        <ShimmerBox width="14%" height={12} style={{ marginLeft: "auto" }} />
+        <div className="skeleton-hide-mobile" style={{ width: "12%" }}>
+          <ShimmerBox width="100%" height={12} />
+        </div>
+        <div className="skeleton-hide-mobile" style={{ width: 52 }}>
+          <ShimmerBox width="100%" height={12} />
+        </div>
       </div>
       {/* Data rows */}
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "16px",
-            padding: "9px 12px",
-            borderBottom: "1px solid var(--border)",
-            opacity: 1 - i * 0.06,
-          }}
+          className="skeleton-table-row"
+          style={{ opacity: Math.max(0.35, 1 - i * 0.08) }}
         >
-          <ShimmerBox width={20} height={10} />
-          <div style={{ flex: 2, display: "flex", flexDirection: "column", gap: "5px" }}>
-            <ShimmerBox width="60%" height={11} />
-            <ShimmerBox width="40%" height={9} />
+          <ShimmerBox width={24} height={12} />
+          <div style={{ flex: 2, minWidth: 0, display: "flex", flexDirection: "column", gap: "4px" }}>
+            <ShimmerBox width="65%" height={12} />
+            <ShimmerBox width="40%" height={12} />
           </div>
-          <ShimmerBox width="12%" height={11} style={{ marginLeft: "auto" }} />
-          <ShimmerBox width="10%" height={11} />
-          <ShimmerBox width={48} height={18} borderRadius={20} />
+          <ShimmerBox width="14%" height={12} style={{ marginLeft: "auto" }} />
+          <div className="skeleton-hide-mobile" style={{ width: "12%" }}>
+            <ShimmerBox width="100%" height={12} />
+          </div>
+          <div className="skeleton-hide-mobile" style={{ width: 52 }}>
+            <ShimmerBox width="100%" height={20} borderRadius={4} />
+          </div>
         </div>
       ))}
     </div>
@@ -121,10 +107,10 @@ function TableSkeleton({ rows = 8 }: { rows?: number }) {
 
 function ChartSkeleton({ height = 220 }: { height?: number }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <ShimmerBox width="25%" height={12} />
-        <ShimmerBox width="10%" height={10} />
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%", minWidth: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
+        <ShimmerBox width="30%" height={12} />
+        <ShimmerBox width="14%" height={12} />
       </div>
       <ShimmerBox width="100%" height={height} borderRadius={8} />
     </div>
@@ -133,7 +119,7 @@ function ChartSkeleton({ height = 220 }: { height?: number }) {
 
 function TextSkeleton({ lines = 3 }: { lines?: number }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%" }}>
       {Array.from({ length: lines }).map((_, i) => (
         <ShimmerBox
           key={i}
@@ -145,53 +131,53 @@ function TextSkeleton({ lines = 3 }: { lines?: number }) {
   );
 }
 
-/** Full overview-page skeleton: KPI cards + 2-column chart placeholder. */
+/** Full overview-page skeleton: responsive across desktop, tablet, and phone. */
 function PageSkeleton() {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", paddingTop: "8px" }}>
+    <div className="page-root" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-          <ShimmerBox width={100} height={10} />
-          <ShimmerBox width={160} height={20} />
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <ShimmerBox width={112} height={12} />
+          <ShimmerBox width={192} height={24} />
         </div>
-        <ShimmerBox width={100} height={28} borderRadius={6} />
+        <ShimmerBox width={120} height={32} borderRadius={8} />
       </div>
       {/* KPIs */}
       <KpiSkeleton />
       {/* Chart area */}
-      <div style={{ display: "grid", gridTemplateColumns: "320px 1fr", gap: "20px" }}>
+      <div className="skeleton-page-grid">
         <div
           style={{
             display: "flex",
             flexDirection: "column",
             gap: "12px",
             border: "1px solid var(--border)",
-            borderRadius: "12px",
+            borderRadius: "var(--card-radius)",
             padding: "16px",
             background: "var(--bg-surface)",
+            minWidth: 0,
           }}
         >
           <ShimmerBox width="60%" height={12} />
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <ShimmerBox width={20} height={10} />
-              <ShimmerBox width="55%" height={11} />
-              <ShimmerBox width={36} height={11} style={{ marginLeft: "auto" }} />
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <ShimmerBox width={24} height={12} />
+              <ShimmerBox width="55%" height={12} />
+              <ShimmerBox width={40} height={12} style={{ marginLeft: "auto" }} />
             </div>
           ))}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div
-            style={{
-              border: "1px solid var(--border)",
-              borderRadius: "12px",
-              padding: "16px",
-              background: "var(--bg-surface)",
-            }}
-          >
-            <ChartSkeleton height={280} />
-          </div>
+        <div
+          style={{
+            border: "1px solid var(--border)",
+            borderRadius: "var(--card-radius)",
+            padding: "16px",
+            background: "var(--bg-surface)",
+            minWidth: 0,
+          }}
+        >
+          <ChartSkeleton height={280} />
         </div>
       </div>
     </div>

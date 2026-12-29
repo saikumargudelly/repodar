@@ -110,21 +110,19 @@ export default function ExplorePage() {
   };
 
   return (
-    <div className="page-root" style={{ maxWidth: "80rem", margin: "0 auto" }}>
-      {/* Title & Matched Count */}
-      <div style={{ marginBottom: "24px" }}>
-        <div className="page-eyebrow">
-          {data?.total !== undefined ? `${data.total} repositories matched` : "—"}
+    <div className="page-root" style={{ maxWidth: "80rem", margin: "0 auto", gap: "16px" }}>
+      {/* Header Row: Title (left) + Search (top right) */}
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
+        <div>
+          <div className="page-eyebrow">
+            {data?.total !== undefined ? `${data.total.toLocaleString("en-US")} repositories matched` : "—"}
+          </div>
+          <h1 className="page-title">Explore</h1>
         </div>
-        <h1 className="page-title">Explore</h1>
-      </div>
 
-      {/* Filter Toolbar (Search, Categories, Sort) */}
-      <div className="explore-filter-toolbar">
-        {/* Search Input */}
-        <div style={{ position: "relative", flex: 1, minWidth: "220px", maxWidth: "280px" }}>
+        <div style={{ position: "relative", flex: "0 1 280px", minWidth: "220px", width: "100%" }}>
           <span style={{ position: "absolute", inset: "0 auto 0 0", display: "flex", alignItems: "center", paddingLeft: "12px", pointerEvents: "none", color: "var(--text-muted)" }}>
-            <svg style={{ width: "16px", height: "16px" }} fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+            <svg style={{ width: "16px", height: "16px" }} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </span>
@@ -132,131 +130,208 @@ export default function ExplorePage() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search repos, topics..."
+            placeholder="Search repositories, topics..."
             style={{
               width: "100%",
+              height: "36px",
               paddingLeft: "36px",
               paddingRight: "12px",
-              paddingTop: "6px",
-              paddingBottom: "6px",
-              background: "var(--bg-elevated)",
+              background: "var(--bg-surface)",
               border: "1px solid var(--border)",
-              borderRadius: "6px",
+              borderRadius: "8px",
               fontSize: "13px",
               color: "var(--text-primary)",
               fontFamily: "var(--font-sans)",
               outline: "none",
-              transition: "border-color 0.15s",
+              transition: "border-color 0.12s ease",
             }}
             onFocus={(e) => (e.currentTarget.style.borderColor = "var(--text-muted)")}
             onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
           />
         </div>
-
-        {/* Category Pills */}
-        <div className="explore-categories-scroll">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => handleCategorySelect(cat.id)}
-              style={{
-                padding: "5px 14px",
-                fontSize: "12px",
-                fontWeight: 600,
-                borderRadius: "20px",
-                border: `1px solid ${activeCategory === cat.id ? "var(--text-muted)" : "var(--border)"}`,
-                background: activeCategory === cat.id ? "rgba(255,255,255,0.06)" : "transparent",
-                color: activeCategory === cat.id ? "var(--text-primary)" : "var(--text-secondary)",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-                fontFamily: "var(--font-sans)",
-                transition: "all 0.15s",
-              }}
-              onMouseEnter={(e) => {
-                if (activeCategory !== cat.id) {
-                  e.currentTarget.style.borderColor = "var(--text-muted)";
-                  e.currentTarget.style.color = "var(--text-primary)";
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (activeCategory !== cat.id) {
-                  e.currentTarget.style.borderColor = "var(--border)";
-                  e.currentTarget.style.color = "var(--text-secondary)";
-                }
-              }}
-            >
-              {cat.name}
-            </button>
-          ))}
-        </div>
-
-        {/* Sort Dropdown */}
-        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 600, fontFamily: "var(--font-sans)" }}>Sort</span>
-          <select
-            value={sortBy}
-            onChange={(e) => handleSortChange(e.target.value)}
-            style={{
-              background: "var(--bg-elevated)",
-              border: "1px solid var(--border)",
-              borderRadius: "6px",
-              padding: "5px 12px",
-              fontSize: "12px",
-              color: "var(--text-primary)",
-              fontFamily: "var(--font-sans)",
-              fontWeight: 600,
-              cursor: "pointer",
-              outline: "none",
-              transition: "border-color 0.15s",
-            }}
-            onFocus={(e) => (e.currentTarget.style.borderColor = "var(--text-muted)")}
-            onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-          >
-            <option value="trend_score">Trend score</option>
-            <option value="stars">Stars</option>
-            <option value="sustainability_score">Sustainability</option>
-            <option value="star_velocity_7d">Star velocity 7d</option>
-            <option value="age_days">Age</option>
-          </select>
-        </div>
       </div>
 
-      {/* Languages Filters Row */}
-      <div className="explore-languages-row" style={{ borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)" }}>
-        {LANGUAGES.map((lang) => (
-          <button
-            key={lang.id}
-            onClick={() => handleLanguageSelect(lang.id)}
-            style={{
-              padding: "4px 14px",
-              fontSize: "12px",
-              fontWeight: 600,
-              borderRadius: "20px",
-              borderWidth: "1px",
-              borderStyle: "solid",
-              borderColor: activeLanguage === lang.id ? "var(--text-muted)" : "transparent",
-              background: activeLanguage === lang.id ? "var(--bg-elevated)" : "transparent",
-              color: activeLanguage === lang.id ? "var(--text-primary)" : "var(--text-muted)",
-              cursor: "pointer",
-              fontFamily: "var(--font-sans)",
-              transition: "all 0.15s",
-            }}
-            onMouseEnter={(e) => {
-              if (activeLanguage !== lang.id) {
-                e.currentTarget.style.color = "var(--text-secondary)";
-                e.currentTarget.style.borderColor = "var(--border)";
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (activeLanguage !== lang.id) {
-                e.currentTarget.style.color = "var(--text-muted)";
-                e.currentTarget.style.borderColor = "transparent";
-              }
-            }}
-          >
-            {lang.name}
-          </button>
-        ))}
+      {/* Filter Controls */}
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          {/* 3 equal-width controls aligned flush with card grid */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "8px", width: "100%" }}>
+            {[
+              {
+                id: "explore-category",
+                label: "Category",
+                value: activeCategory,
+                onChange: handleCategorySelect,
+                options: CATEGORIES.map((c) => ({ value: c.id, label: c.name })),
+              },
+              {
+                id: "explore-language",
+                label: "Language",
+                value: activeLanguage,
+                onChange: handleLanguageSelect,
+                options: LANGUAGES.map((l) => ({ value: l.id, label: l.name })),
+              },
+              {
+                id: "explore-sort",
+                label: "Sort",
+                value: sortBy,
+                onChange: handleSortChange,
+                options: [
+                  { value: "trend_score", label: "Trend score" },
+                  { value: "stars", label: "Stars" },
+                  { value: "sustainability_score", label: "Sustainability" },
+                  { value: "star_velocity_7d", label: "Star velocity 7d" },
+                  { value: "age_days", label: "Age" },
+                ],
+              },
+            ].map((ctrl) => (
+              <div key={ctrl.id} style={{ position: "relative", display: "flex", alignItems: "center", width: "100%", minWidth: 0 }}>
+                <label
+                  htmlFor={ctrl.id}
+                  style={{
+                    position: "absolute",
+                    left: "12px",
+                    fontSize: "12px",
+                    color: "var(--text-muted)",
+                    pointerEvents: "none",
+                    userSelect: "none",
+                  }}
+                >
+                  {ctrl.label}:
+                </label>
+                <select
+                  id={ctrl.id}
+                  value={ctrl.value}
+                  onChange={(e) => ctrl.onChange(e.target.value)}
+                  style={{
+                    width: "100%",
+                    height: "36px",
+                    appearance: "none",
+                    WebkitAppearance: "none",
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "8px",
+                    paddingLeft: ctrl.label === "Sort" ? "44px" : ctrl.label === "Category" ? "72px" : "76px",
+                    paddingRight: "28px",
+                    fontSize: "12px",
+                    color: "var(--text-primary)",
+                    fontFamily: "var(--font-sans)",
+                    fontWeight: 500,
+                    cursor: "pointer",
+                    outline: "none",
+                    textOverflow: "ellipsis",
+                    transition: "border-color 0.12s ease",
+                  }}
+                  onFocus={(e) => (e.currentTarget.style.borderColor = "var(--text-muted)")}
+                  onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
+                >
+                  {ctrl.options.map((o) => (
+                    <option key={o.value} value={o.value} style={{ background: "var(--bg-surface)", color: "var(--text-primary)" }}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="var(--text-muted)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  style={{ position: "absolute", right: "8px", pointerEvents: "none" }}
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </div>
+            ))}
+          </div>
+
+        {/* Active filter reset row — only shown when filters are active */}
+        {(activeCategory !== "all" || activeLanguage !== "all" || searchTerm.trim() !== "") && (
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+            <span style={{ color: "var(--text-muted)" }}>Active:</span>
+            {activeCategory !== "all" && (
+              <button
+                type="button"
+                onClick={() => handleCategorySelect("all")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  padding: "2px 8px",
+                  borderRadius: "4px",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text-primary)",
+                  fontSize: "12px",
+                  cursor: "pointer",
+                }}
+              >
+                {CATEGORIES.find((c) => c.id === activeCategory)?.name ?? activeCategory} ×
+              </button>
+            )}
+            {activeLanguage !== "all" && (
+              <button
+                type="button"
+                onClick={() => handleLanguageSelect("all")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  padding: "2px 8px",
+                  borderRadius: "4px",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text-primary)",
+                  fontSize: "12px",
+                  cursor: "pointer",
+                }}
+              >
+                {LANGUAGES.find((l) => l.id === activeLanguage)?.name ?? activeLanguage} ×
+              </button>
+            )}
+            {searchTerm.trim() !== "" && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm("")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  padding: "2px 8px",
+                  borderRadius: "4px",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text-primary)",
+                  fontSize: "12px",
+                  cursor: "pointer",
+                }}
+              >
+                &ldquo;{searchTerm.trim()}&rdquo; ×
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm("");
+                handleCategorySelect("all");
+                handleLanguageSelect("all");
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                color: "var(--text-muted)",
+                fontSize: "12px",
+                cursor: "pointer",
+                textDecoration: "underline",
+              }}
+            >
+              Clear all
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Card Grid Results */}
@@ -323,7 +398,7 @@ export default function ExplorePage() {
             }}
           >
             <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 500, fontFamily: "var(--font-sans)" }}>
-              Showing {data?.items.length ?? 0} of {data?.total ?? 0}
+              Showing {data?.items.length ?? 0} of {(data?.total ?? 0).toLocaleString("en-US")}
             </div>
 
             {/* Pagination Controls */}
@@ -392,7 +467,7 @@ export default function ExplorePage() {
                   transition: "all 0.15s",
                 }}
               >
-                Agent picks <span style={{ fontSize: "11px" }}>↗</span>
+                Agent picks <span style={{ fontSize: "12px" }}>↗</span>
               </Link>
               <Link
                 href="/early-radar"
@@ -411,7 +486,7 @@ export default function ExplorePage() {
                   transition: "all 0.15s",
                 }}
               >
-                Rising fast <span style={{ fontSize: "11px" }}>↗</span>
+                Rising fast <span style={{ fontSize: "12px" }}>↗</span>
               </Link>
             </div>
           </div>
@@ -514,7 +589,7 @@ function RepoCard({ repo }: { repo: RepoSummary }) {
           <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{repo.owner}/</span>
           {repo.name}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)", flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "13px", fontWeight: 600, fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", color: "var(--text-secondary)", flexShrink: 0 }}>
           <span style={{ color: "var(--accent-yellow)" }}>★</span>
           {formatStars(repo.stars)}
         </div>
@@ -548,23 +623,24 @@ function RepoCard({ repo }: { repo: RepoSummary }) {
           </span>
         </div>
 
-        {/* Trend score pill */}
+        {/* Trend score badge */}
         {trendVal !== null && (
           <span style={{
             display: "inline-flex",
             alignItems: "center",
             gap: "4px",
-            padding: "2px 10px",
-            borderRadius: "20px",
-            fontSize: "11px",
-            fontWeight: 700,
+            padding: "2px 8px",
+            borderRadius: "4px",
+            fontSize: "12px",
+            fontWeight: 600,
             fontFamily: "var(--font-mono)",
+            fontVariantNumeric: "tabular-nums",
             background: badge.bg,
             color: badge.color,
             border: badge.border,
             transition: "all 0.15s",
           }}>
-            <svg style={{ width: "10px", height: "10px", flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+            <svg style={{ width: "12px", height: "12px", flexShrink: 0 }} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
             </svg>
             {trendVal}
@@ -573,20 +649,23 @@ function RepoCard({ repo }: { repo: RepoSummary }) {
       </div>
 
       {/* Topics row */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--border)" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px", paddingTop: "12px", borderTop: "1px solid var(--border)" }}>
         {displayTopics.map((topic) => (
           <span
             key={topic}
             style={{
               background: "var(--bg-elevated)",
               color: "var(--text-secondary)",
-              padding: "2px 10px",
-              fontSize: "10px",
-              fontWeight: 700,
-              letterSpacing: "0.04em",
-              borderRadius: "20px",
+              padding: "2px 8px",
+              fontSize: "12px",
+              fontWeight: 500,
+              letterSpacing: "0.02em",
+              borderRadius: "4px",
               fontFamily: "var(--font-sans)",
-              border: "1px solid var(--border)",
+              maxWidth: "100%",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
               transition: "all 0.15s",
             }}
           >

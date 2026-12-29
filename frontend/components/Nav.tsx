@@ -71,7 +71,7 @@ export function Nav({ onOpenAlerts }: { onOpenAlerts?: () => void }) {
               borderRadius: "8px",
               background: "var(--accent-red)",
               color: "#ffffff",
-              fontSize: "9px",
+              fontSize: "12px",
               fontWeight: 700,
               display: "flex",
               alignItems: "center",

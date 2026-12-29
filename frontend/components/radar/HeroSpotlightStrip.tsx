@@ -102,7 +102,7 @@ export function HeroSpotlightStrip({
               <span
                 className="mono"
                 style={{
-                  fontSize: "9.5px",
+                  fontSize: "12px",
                   fontWeight: 600,
                   letterSpacing: "0.6px",
                   color: p.col,

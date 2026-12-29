@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main
         className="main-content"
         style={{
-          marginLeft: isRadar && !isMobile ? "56px" : "var(--sidebar-width, 220px)",
+          marginLeft: "var(--sidebar-width, 240px)",
           maxWidth: "100%",
           marginTop: "0px",
           padding: isRadar ? 0 : undefined,

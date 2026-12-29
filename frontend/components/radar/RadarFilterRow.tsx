@@ -40,9 +40,9 @@ export function RadarFilterRow({
                 border: `1px solid ${active ? "var(--text)" : "var(--border)"}`,
                 color: active ? "#090a0d" : "var(--muted)",
                 fontWeight: active ? 600 : 400,
-                fontSize: "11.5px",
-                padding: "4px 10px",
-                borderRadius: "999px",
+                fontSize: "12px",
+                padding: "4px 12px",
+                borderRadius: "8px",
                 cursor: "pointer",
               }}
             >
@@ -55,28 +55,28 @@ export function RadarFilterRow({
         })}
       </div>
 
-      <div style={{ display: "flex", gap: "12px", fontSize: "11px", color: "var(--muted)", flexWrap: "wrap" }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+      <div style={{ display: "flex", gap: "12px", fontSize: "12px", color: "var(--muted)", flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
           <span
             style={{ width: "8px", height: "8px", borderRadius: "2px", background: "var(--emerald)" }}
           />
           Breakout (Intensity = Velocity)
         </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
           <span
             style={{ width: "8px", height: "8px", borderRadius: "2px", background: "var(--violet)" }}
           />
           Early Gem (&lt;1k★)
         </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
           <span
-            style={{ width: "6px", height: "6px", borderRadius: "50%", background: "var(--amber)" }}
+            style={{ width: "8px", height: "8px", borderRadius: "2px", background: "var(--amber)" }}
           />
           Caution
         </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
           <span
-            style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#f85149" }}
+            style={{ width: "8px", height: "8px", borderRadius: "2px", background: "#f85149" }}
           />
           Critical
         </span>

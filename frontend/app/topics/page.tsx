@@ -26,7 +26,7 @@ function ScoreBar({ value, max = 1 }: { value: number; max?: number }) {
           style={{ height: "100%", background: "var(--accent-blue)", borderRadius: "3px", width: `${pct}%`, transition: "width 0.3s ease" }}
         />
       </div>
-      <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--text-muted)", width: "48px", textAlign: "right" }}>
+      <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", width: "48px", textAlign: "right" }}>
         {value.toFixed(4)}
       </span>
     </div>
@@ -104,7 +104,7 @@ export default function TopicsPage() {
   return (
     <div className="page-root" style={{ maxWidth: "80rem", margin: "0 auto" }}>
       {/* ── Page Header ── */}
-      <div className="topics-header" style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: "16px", flexWrap: "wrap", marginBottom: "24px" }}>
+      <div className="topics-header" style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: "16px", flexWrap: "wrap" }}>
         <div>
           <div className="page-eyebrow">
             GitHub topic tags ranked by combined star velocity &amp; trend score
@@ -116,19 +116,19 @@ export default function TopicsPage() {
         {topics && (
           <div className="topics-summary-chips">
             <div>
-              <span style={{ fontSize: "10px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>Topics</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>Topics</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{filtered.length}</span>
             </div>
             <div style={{ width: "1px", height: "32px", background: "var(--border)" }} />
             <div>
-              <span style={{ fontSize: "10px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>Avg score</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>Avg score</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
                 {filtered.length ? (filtered.reduce((s, t) => s + t.avg_trend_score, 0) / filtered.length).toFixed(3) : "0.000"}
               </span>
             </div>
             <div style={{ width: "1px", height: "32px", background: "var(--border)" }} />
             <div>
-              <span style={{ fontSize: "10px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>Total velocity</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>Total velocity</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--accent-green)", fontFamily: "var(--font-mono)" }}>
                 {formatVelocity(filtered.reduce((s, t) => s + t.total_star_velocity, 0))}
               </span>
@@ -149,13 +149,13 @@ export default function TopicsPage() {
             Star velocity by topic — top {chartLimit}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <span style={{ fontSize: "10px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)" }}>stars / day</span>
+            <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)" }}>stars / day</span>
             <div style={{ display: "flex", border: "1px solid var(--border)", borderRadius: "6px", overflow: "hidden", background: "var(--bg-elevated)" }}>
               <button
                 onClick={() => setChartLimit(15)}
                 style={{
                   padding: "4px 12px",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontWeight: 600,
                   cursor: "pointer",
                   transition: "all 0.15s",
@@ -172,7 +172,7 @@ export default function TopicsPage() {
                 onClick={() => setChartLimit(20)}
                 style={{
                   padding: "4px 12px",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontWeight: 600,
                   cursor: "pointer",
                   transition: "all 0.15s",
@@ -192,11 +192,13 @@ export default function TopicsPage() {
         {chartData.length > 0 ? (
           <div style={{ height: "240px", minHeight: "240px", width: "100%", minWidth: 0, paddingRight: "16px" }}>
             <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={240}>
-              <BarChart data={chartData} margin={{ top: 10, right: 0, bottom: 35, left: -10 }}>
+              <BarChart data={chartData} margin={{ top: 12, right: 16, bottom: 52, left: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                 <XAxis
                   dataKey="name"
-                  tick={{ fontSize: 10, fill: "var(--text-muted)", fontWeight: 500 }}
+                  height={64}
+                  tickFormatter={(v: string) => (v.length > 14 ? `${v.slice(0, 13)}…` : v)}
+                  tick={{ fontSize: 12, fill: "var(--text-muted)", fontWeight: 500 }}
                   angle={-35}
                   textAnchor="end"
                   interval={0}
@@ -205,7 +207,7 @@ export default function TopicsPage() {
                 />
                 <YAxis
                   tickFormatter={formatYAxisTicks}
-                  tick={{ fontSize: 10, fill: "var(--text-muted)", fontFamily: "monospace" }}
+                  tick={{ fontSize: 12, fill: "var(--text-muted)", fontFamily: "monospace" }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -216,7 +218,7 @@ export default function TopicsPage() {
                     WebkitBackdropFilter: "blur(12px)",
                     border: "1px solid var(--border)",
                     borderRadius: "8px",
-                    fontSize: "11px",
+                    fontSize: "12px",
                     color: "var(--text-primary)",
                     boxShadow: "0 6px 20px rgba(0, 0, 0, 0.45)",
                   }}
@@ -279,7 +281,7 @@ export default function TopicsPage() {
 
             {/* Min Repos input */}
             <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "var(--bg-elevated)", border: "1px solid var(--border)", borderRadius: "6px", padding: "6px 12px" }}>
-              <span style={{ color: "var(--text-muted)", fontSize: "10px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>Min repos</span>
+              <span style={{ color: "var(--text-muted)", fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>Min repos</span>
               <input
                 type="number"
                 min={1}
@@ -298,7 +300,7 @@ export default function TopicsPage() {
                 onClick={() => setSortBy(s)}
                 style={{
                   padding: "6px 12px",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   fontWeight: 600,
                   cursor: "pointer",
                   transition: "all 0.15s",
@@ -322,7 +324,7 @@ export default function TopicsPage() {
               <tr style={{ borderBottom: "1px solid var(--border)" }}>
                 {["#", "Topic", "Repos", "Avg score", "Score bar", "Vel / day", "Accel"].map((h, i) => (
                   <th key={h} className={i === 2 || i === 4 ? "col-hide-mobile" : i === 3 || i === 6 ? "col-hide-tablet" : ""}
-                    style={{ padding: "12px 16px", fontSize: "10px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", textAlign: i >= 5 ? "center" : i === 3 ? "right" : "left" }}
+                    style={{ padding: "12px 16px", fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", textAlign: i >= 5 ? "center" : i === 3 ? "right" : "left" }}
                   >{h}</th>
                 ))}
               </tr>
@@ -351,29 +353,29 @@ export default function TopicsPage() {
                   <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>{idx + 1}</td>
                   {/* Topic name */}
                   <td style={{ padding: "12px 16px" }}>
-                    <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "13px" }}># {t.topic}</div>
-                    <div style={{ fontSize: "10px", color: "var(--text-muted)", fontWeight: 500, fontFamily: "var(--font-sans)", marginTop: "2px" }}>{t.repo_count} repos</div>
+                    <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "13px" }}>#{t.topic}</div>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 400, fontFamily: "var(--font-sans)", marginTop: "2px", fontVariantNumeric: "tabular-nums" }}>{t.repo_count} repos</div>
                   </td>
                   {/* Repos count */}
-                  <td className="col-hide-mobile" style={{ padding: "12px 16px", textAlign: "center", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-secondary)", fontWeight: 700 }}>{t.repo_count}</td>
+                  <td className="col-hide-mobile" style={{ padding: "12px 16px", textAlign: "center", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", fontSize: "12px", color: "var(--text-secondary)", fontWeight: 600 }}>{t.repo_count}</td>
                   {/* Avg Trend Score */}
-                  <td className="col-hide-tablet" style={{ padding: "12px 16px", textAlign: "right", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-muted)" }}>{t.avg_trend_score.toFixed(4)}</td>
+                  <td className="col-hide-tablet" style={{ padding: "12px 16px", textAlign: "right", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", fontSize: "12px", color: "var(--text-muted)" }}>{t.avg_trend_score.toFixed(4)}</td>
                   {/* Score bar */}
                   <td className="col-hide-mobile" style={{ padding: "12px 16px", minWidth: "150px" }}>
                     <ScoreBar value={t.avg_trend_score} max={maxScore} />
                   </td>
                   {/* Total star velocity */}
-                  <td style={{ padding: "12px 16px", textAlign: "right", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--accent-green)", fontWeight: 700 }}>
+                  <td style={{ padding: "12px 16px", textAlign: "right", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", fontSize: "12px", color: "var(--accent-green)", fontWeight: 600 }}>
                     {formatTableVelocity(t.total_star_velocity)}
                   </td>
-                  {/* Acceleration pill */}
+                  {/* Acceleration badge */}
                   <td className="col-hide-tablet" style={{ padding: "12px 16px", textAlign: "center" }}>
                     {t.avg_acceleration > 0 ? (
-                      <span style={{ padding: "2px 10px", borderRadius: "20px", fontSize: "11px", fontFamily: "var(--font-mono)", fontWeight: 700, background: "rgba(63,185,80,0.12)", border: "1px solid rgba(63,185,80,0.3)", color: "var(--accent-green)" }}>
+                      <span style={{ padding: "2px 8px", borderRadius: "4px", fontSize: "12px", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", fontWeight: 600, background: "rgba(63,185,80,0.12)", border: "1px solid rgba(63,185,80,0.3)", color: "var(--accent-green)" }}>
                         +{t.avg_acceleration.toFixed(2)}
                       </span>
                     ) : (
-                      <span style={{ padding: "2px 10px", borderRadius: "20px", fontSize: "11px", fontFamily: "var(--font-mono)", fontWeight: 500, background: "var(--bg-elevated)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
+                      <span style={{ padding: "2px 8px", borderRadius: "4px", fontSize: "12px", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", fontWeight: 500, background: "var(--bg-elevated)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
                         {t.avg_acceleration.toFixed(2)}
                       </span>
                     )}
@@ -401,13 +403,13 @@ export default function TopicsPage() {
               href="/early-radar"
               style={{ padding: "5px 14px", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "6px", fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px", transition: "all 0.15s" }}
             >
-              Acceleration leaders <span style={{ fontSize: "11px" }}>↗</span>
+              Acceleration leaders <span style={{ fontSize: "12px" }}>↗</span>
             </Link>
             <Link
               href="/overview"
               style={{ padding: "5px 14px", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "6px", fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px", transition: "all 0.15s" }}
             >
-              By category <span style={{ fontSize: "11px" }}>↗</span>
+              By category <span style={{ fontSize: "12px" }}>↗</span>
             </Link>
           </div>
         </div>
@@ -423,11 +425,11 @@ export default function TopicsPage() {
           />
 
           <div className="topics-drawer-container">
-            <div style={{ width: "100vw", maxWidth: "448px", background: "var(--bg-primary)", borderLeft: "1px solid var(--border)", boxShadow: "0 0 40px rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", height: "100%" }}>
+            <div style={{ width: "100vw", maxWidth: "448px", background: "var(--bg-primary)", borderLeft: "1px solid var(--border)", boxShadow: "-8px 0 24px rgba(0,0,0,0.35)", display: "flex", flexDirection: "column", height: "100%" }}>
               {/* Drawer Header */}
               <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div>
-                  <span style={{ fontSize: "10px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>Topic Details</span>
+                  <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>Topic Details</span>
                   <h2 style={{ fontSize: "20px", fontWeight: 700, color: "var(--text-primary)", margin: "2px 0 0 0" }}>#{selectedTopic}</h2>
                 </div>
                 <button
@@ -455,7 +457,7 @@ export default function TopicsPage() {
                       { label: "Acceleration", val: td.avg_acceleration.toFixed(2), color: td.avg_acceleration > 1 ? "var(--accent-green)" : "var(--text-secondary)" },
                     ].map(({ label, val, color }) => (
                       <div key={label} style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "8px", padding: "12px" }}>
-                        <span style={{ fontSize: "10px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>{label}</span>
+                        <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", display: "block" }}>{label}</span>
                         <span style={{ fontSize: "18px", fontWeight: 700, color }}>{val}</span>
                       </div>
                     ))}
@@ -465,7 +467,7 @@ export default function TopicsPage() {
 
               {/* Drawer Repositories List */}
               <div style={{ flex: 1, overflowY: "auto", padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
-                <h3 style={{ fontSize: "10px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", margin: "0 0 8px 0" }}>Repositories</h3>
+                <h3 style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em", fontFamily: "var(--font-mono)", margin: "0 0 8px 0" }}>Repositories</h3>
 
                 {reposLoading ? (
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "48px 0", gap: "10px" }}>
@@ -501,7 +503,7 @@ export default function TopicsPage() {
                           {repo.owner}/{repo.name}
                         </div>
                         <span style={{
-                          padding: "2px 8px", borderRadius: "4px", fontSize: "10px", fontWeight: 700, flexShrink: 0,
+                          padding: "2px 8px", borderRadius: "4px", fontSize: "12px", fontWeight: 700, flexShrink: 0,
                           background: repo.sustainability_label === "GREEN" ? "rgba(63,185,80,0.12)" : repo.sustainability_label === "YELLOW" ? "rgba(210,153,34,0.12)" : "rgba(248,81,73,0.12)",
                           color: repo.sustainability_label === "GREEN" ? "var(--accent-green)" : repo.sustainability_label === "YELLOW" ? "var(--accent-yellow)" : "var(--accent-red)",
                           border: repo.sustainability_label === "GREEN" ? "1px solid rgba(63,185,80,0.25)" : repo.sustainability_label === "YELLOW" ? "1px solid rgba(210,153,34,0.25)" : "1px solid rgba(248,81,73,0.25)",
@@ -512,7 +514,7 @@ export default function TopicsPage() {
 
                       {/* Trend Score */}
                       <div style={{ marginBottom: "12px" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", fontFamily: "var(--font-mono)", marginBottom: "4px" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", fontFamily: "var(--font-mono)", marginBottom: "4px" }}>
                           <span>Trend Score</span>
                           <span>{repo.trend_score.toFixed(4)}</span>
                         </div>
@@ -527,7 +529,7 @@ export default function TopicsPage() {
                           { label: "Accel", val: `${repo.acceleration > 1 ? "▲" : ""}${repo.acceleration.toFixed(2)}`, color: repo.acceleration > 1 ? "var(--accent-green)" : "var(--text-secondary)" },
                         ].map(({ label, val, color }) => (
                           <div key={label}>
-                            <span style={{ fontSize: "9px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", fontFamily: "var(--font-mono)", display: "block" }}>{label}</span>
+                            <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", fontFamily: "var(--font-mono)", display: "block" }}>{label}</span>
                             <span style={{ fontSize: "12px", fontWeight: 600, color }}>{val}</span>
                           </div>
                         ))}
