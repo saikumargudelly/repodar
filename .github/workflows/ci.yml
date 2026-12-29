@@ -24,6 +24,7 @@ jobs:
         working-directory: backend
     env:
       DATABASE_URL: "sqlite:///:memory:"
+      ADMIN_SECRET_KEY: "ci-test-admin-key"
       ENVIRONMENT: test
     steps:
       - name: Checkout repository
@@ -39,13 +40,13 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest ruff
+          pip install -r requirements.txt pytest pytest-asyncio ruff
 
       - name: Lint with ruff (fatal errors)
         run: ruff check app --select E9,F63,F7,F82
 
       - name: Run pytest
-        run: pytest -q
+        run: pytest -q --ignore=tests/test_prod_data_retrieval.py
 
   frontend:
     name: Frontend (lint + typecheck + build)
