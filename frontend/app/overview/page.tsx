@@ -1775,8 +1775,8 @@ export default function OverviewPage() {
   }, [authLoaded, isReady, token]);
 
   const { data: overview, isLoading: overviewLoading, error, refetch: refetchOverview } = useQuery({
-    queryKey: ["overview", vertical],
-    queryFn: () => api.getOverview(vertical),
+    queryKey: ["overview", vertical, period],
+    queryFn: () => api.getOverview(vertical, period),
   });
 
   const { data: categoriesData } = useQuery({
@@ -1861,7 +1861,7 @@ export default function OverviewPage() {
   }
 
   const greenCount = overview.healthy_repos;
-  const topCat = overview.category_growth[0];
+  const topCat = (categoriesData ?? overview.category_growth)[0];
   const topLeaderEntry = leaderboard?.entries[0];
   const verticalLabel = VERTICALS.find((v) => v.key === vertical)?.label ?? "All";
 

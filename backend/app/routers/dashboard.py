@@ -840,18 +840,39 @@ def _overview_cache_key_builder(
 ) -> str:
     del func, request, response, args
     kwargs = kwargs or {}
+    p = kwargs.get("period") or "7d"
     v = kwargs.get("vertical") or "all"
-    return f"{namespace}:overview:{v}"
+    return f"{namespace}:overview:{p}:{v}"
 
 
 def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[CategoryMetrics]:
     """Load pre-aggregated category growth from CategoryMetricDaily with live compute fallback."""
-    latest_cat_date = db.query(func.max(CategoryMetricDaily.date)).scalar()
+    recent_dates = (
+        db.query(
+            CategoryMetricDaily.date,
+            func.count(CategoryMetricDaily.category).label("cat_count"),
+            func.coalesce(func.sum(CategoryMetricDaily.repo_count), 0).label("repo_sum"),
+        )
+        .filter(CategoryMetricDaily.period_days == period_days)
+        .group_by(CategoryMetricDaily.date)
+        .order_by(CategoryMetricDaily.date.desc())
+        .limit(7)
+        .all()
+    )
+    selected_date = None
+    if recent_dates:
+        max_cats = max(row.cat_count for row in recent_dates)
+        min_complete_cats = max(1, int(max_cats * 0.5))
+        for row in recent_dates:
+            if row.cat_count >= min_complete_cats:
+                selected_date = row.date
+                break
+
     cached = []
-    if latest_cat_date:
+    if selected_date:
         cached = (
             db.query(CategoryMetricDaily)
-            .filter_by(date=latest_cat_date, period_days=period_days)
+            .filter_by(date=selected_date, period_days=period_days)
             .all()
         )
     if cached:
@@ -878,6 +899,7 @@ def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[Cat
 @cache(expire=300, namespace="dashboard", key_builder=_overview_cache_key_builder)
 def get_overview(
     vertical: Optional[str] = Query(None, description="Optional vertical to filter overview metrics"),
+    period: str = Query("7d", description="1d | 7d | 30d | 90d | 365d | 3y | 5y"),
     db: Session = Depends(get_db),
 ):
     """
@@ -967,7 +989,8 @@ def get_overview(
             trend_score=ts or 0.0,
         ))
 
-    cat_metrics = _load_category_growth_metrics(db, period_days=7)
+    days = PERIOD_DAYS.get(period, 7)
+    cat_metrics = _load_category_growth_metrics(db, period_days=days)
 
     if vertical_cats:
         cat_metrics = [c for c in cat_metrics if c.category in vertical_cats]

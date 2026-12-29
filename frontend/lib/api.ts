@@ -1045,9 +1045,12 @@ export const api = {
     apiFetch<ComputedMetricPoint[]>(`/repos/${id}/scores?days=${days}`),
 
   // Dashboard
-  getOverview: (vertical?: string) => {
+  getOverview: (vertical?: string, period?: string) => {
+    const params = new URLSearchParams();
     const v = typeof vertical === "string" && vertical !== "all" ? vertical : undefined;
-    const qs = v ? `?vertical=${encodeURIComponent(v)}` : "";
+    if (v) params.set("vertical", v);
+    if (period) params.set("period", period);
+    const qs = params.toString() ? `?${params.toString()}` : "";
     return apiFetch<OverviewResponse>(`/dashboard/overview${qs}`);
   },
   getRadar: (
