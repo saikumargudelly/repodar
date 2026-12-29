@@ -224,3 +224,108 @@ def test_historical_queryability_of_inactive_repositories(patch_session):
 
     finally:
         db.close()
+
+
+def test_rename_reconciles_in_place_by_github_id(patch_session):
+    """Renaming PurpleAILAB/Decepticon -> BitterSecurity/Decepticon with same github_id updates in place."""
+    db = patch_session()
+    try:
+        repo_id = f"test-rename-{uuid.uuid4().hex[:8]}"
+        repo = Repository(
+            id=repo_id,
+            github_id=997390194,
+            owner="PurpleAILAB",
+            name="Decepticon",
+            category="AI / ML",
+            github_url="https://github.com/PurpleAILAB/Decepticon",
+            source="auto_discovered",
+            is_active=True,
+            stars_snapshot=4721,
+        )
+        db.add(repo)
+        db.add(DailyMetric(
+            repo_id=repo_id,
+            captured_at=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1),
+            stars=4721,
+            forks=500,
+        ))
+        db.commit()
+
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        res = _persist_discovered_repos_sync(
+            {
+                "bittersecurity/decepticon": {
+                    "id": 997390194,
+                    "full_name": "BitterSecurity/Decepticon",
+                    "html_url": "https://github.com/BitterSecurity/Decepticon",
+                    "stargazers_count": 28875,
+                }
+            },
+            now,
+            run_full_search=False,
+        )
+        assert res["discovered"] == 0
+        assert res["refreshed"] == 1
+
+        db.expire_all()
+        assert db.query(Repository).filter(Repository.name == "Decepticon").count() == 1
+        updated = db.get(Repository, repo_id)
+        assert updated.owner == "BitterSecurity"
+        assert updated.name == "Decepticon"
+        assert updated.github_url == "https://github.com/BitterSecurity/Decepticon"
+        assert db.query(DailyMetric).filter_by(repo_id=repo_id).count() == 1
+    finally:
+        db.close()
+
+
+def test_rename_skips_slug_overwrite_when_target_slug_exists(patch_session):
+    """If another row already occupies the target owner/name, do not create duplicate slugs."""
+    db = patch_session()
+    try:
+        old_id = f"test-old-{uuid.uuid4().hex[:8]}"
+        dup_id = f"test-dup-{uuid.uuid4().hex[:8]}"
+        db.add_all([
+            Repository(
+                id=old_id,
+                github_id=997390194,
+                owner="PurpleAILAB",
+                name="Decepticon",
+                category="AI / ML",
+                github_url="https://github.com/PurpleAILAB/Decepticon",
+                source="auto_discovered",
+                is_active=True,
+                stars_snapshot=4721,
+            ),
+            Repository(
+                id=dup_id,
+                github_id=None,
+                owner="BitterSecurity",
+                name="Decepticon",
+                category="AI / ML",
+                github_url="https://github.com/BitterSecurity/Decepticon",
+                source="auto_discovered",
+                is_active=True,
+                stars_snapshot=7188,
+            ),
+        ])
+        db.commit()
+
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        _persist_discovered_repos_sync(
+            {
+                "bittersecurity/decepticon": {
+                    "id": 997390194,
+                    "full_name": "BitterSecurity/Decepticon",
+                    "html_url": "https://github.com/BitterSecurity/Decepticon",
+                    "stargazers_count": 28875,
+                }
+            },
+            now,
+            run_full_search=False,
+        )
+
+        db.expire_all()
+        assert db.get(Repository, old_id).owner == "PurpleAILAB"
+        assert db.get(Repository, dup_id).owner == "BitterSecurity"
+    finally:
+        db.close()

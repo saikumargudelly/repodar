@@ -157,3 +157,49 @@ def test_emerging_project_criteria():
         "stargazers_count": 24,
     }
     assert is_ai_relevant(sample_emerging_low) is True
+
+
+def test_rotation_cursor_persists_in_db_across_cache_clear(db_session):
+    """Cursor must persist in DB even when the in-memory cache is cleared (restart)."""
+    _TOPIC_CURSOR_CACHE.clear()
+    batch1 = get_rotational_topics("ai_ml", batch_size=8, advance=True, db=db_session)
+
+    # Simulate process restart
+    _TOPIC_CURSOR_CACHE.clear()
+    batch2 = get_rotational_topics("ai_ml", batch_size=8, advance=True, db=db_session)
+
+    assert len(batch1) == 8
+    assert len(batch2) == 8
+    assert set(batch1).isdisjoint(set(batch2))
+
+
+def test_round_robin_allocation_preserves_niche_topic_repos():
+    """
+    Verify fair per-topic allocation prevents 7 high-star batches from crowding out
+    a lower-star niche topic batch under both limit=75 and limit=100.
+    """
+    from app.services.github_search import _allocate_round_robin
+
+    # 7 mega batches (all >= 45k stars) + 1 niche batch (all < 5k stars)
+    batches = []
+    for b in range(7):
+        batches.append([
+            {"full_name": f"mega{b}/repo{i}", "stargazers_count": 50_000 - i * 100}
+            for i in range(50)
+        ])
+    niche = [
+        {"full_name": f"speech/repo{i}", "stargazers_count": 4_900 - i * 50}
+        for i in range(50)
+    ]
+    niche[8] = {"full_name": "dkaraush/tinyasr", "stargazers_count": 3903}
+    batches.append(niche)
+
+    res_100 = _allocate_round_robin(batches, limit=100)
+    assert len(res_100) == 100
+    assert any(r["full_name"] == "dkaraush/tinyasr" for r in res_100)
+    assert len([r for r in res_100 if r["full_name"].startswith("speech/") or r["full_name"] == "dkaraush/tinyasr"]) >= 12
+
+    res_75 = _allocate_round_robin(batches, limit=75)
+    assert len(res_75) == 75
+    assert any(r["full_name"] == "dkaraush/tinyasr" for r in res_75)
+    assert len([r for r in res_75 if r["full_name"].startswith("speech/") or r["full_name"] == "dkaraush/tinyasr"]) >= 9

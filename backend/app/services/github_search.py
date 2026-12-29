@@ -512,6 +512,8 @@ def get_rotational_topics(
                         id=f"system:topic_rotation_cursor:{vertical}",
                         owner="system",
                         name=f"topic_rotation_cursor_{vertical}",
+                        category="system",
+                        github_url="",
                         stars_snapshot=next_idx,
                         source="system",
                         is_active=False,
@@ -932,6 +934,43 @@ def normalize_search_result(repo: dict, rank: int, period: str) -> dict:
 
 
 
+def _get_rotational_topics_sync(vertical: str, batch_size: int = 8) -> list[str]:
+    from app.database import SessionLocal
+    db = SessionLocal()
+    try:
+        return get_rotational_topics(vertical, batch_size=batch_size, advance=True, db=db)
+    finally:
+        db.close()
+
+
+def _allocate_round_robin(batches: list[list[dict]], limit: int) -> list[dict]:
+    """Interleave topic query batches round-robin so high-star topics cannot crowd out niche ones."""
+    selected: list[dict] = []
+    seen: set[str] = set()
+    if limit <= 0 or not batches:
+        return selected
+
+    cursors = [0] * len(batches)
+    while len(selected) < limit:
+        progressed = False
+        for idx, batch in enumerate(batches):
+            while cursors[idx] < len(batch):
+                repo = batch[cursors[idx]]
+                cursors[idx] += 1
+                fn = (repo.get("full_name") or "").lower()
+                if not fn or fn in seen:
+                    continue
+                seen.add(fn)
+                selected.append(repo)
+                progressed = True
+                break
+            if len(selected) >= limit:
+                break
+        if not progressed:
+            break
+    return selected
+
+
 async def search_by_star_threshold(
     vertical: str = "ai_ml",
     limit: int = 50,
@@ -944,9 +983,10 @@ async def search_by_star_threshold(
     Returns a list of raw repo dicts compatible with the shape expected by
     auto_discover_and_sync (has `full_name`, `name`, `html_url`, etc.).
     """
-    # For predefined verticals, rotate through curated topics with bounded batch size
+    # For predefined verticals, rotate through curated topics with persisted cursor
     if vertical in VERTICAL_TOPIC_QUERIES:
-        topics = get_rotational_topics(vertical, batch_size=8, advance=True)
+        from app.utils.executor import run_in_pipeline_thread
+        topics = await run_in_pipeline_thread(_get_rotational_topics_sync, vertical, 8)
     else:
         topics = await _dynamic_topics(vertical, limit=8)
 
@@ -973,12 +1013,13 @@ async def search_by_star_threshold(
             for q, sort_key in search_queries
         ], return_exceptions=True)
 
-    seen: dict[str, dict] = {}
+    valid_batches: list[list[dict]] = []
     iso_now = datetime.now(timezone.utc).isoformat()
     for batch in batches:
         if not isinstance(batch, list):
             logger.warning(f"Star-threshold search error: {batch}")
             continue
+        cleaned_batch = []
         for repo in batch:
             fn = repo.get("full_name", "")
             if not fn:
@@ -989,10 +1030,11 @@ async def search_by_star_threshold(
                 "discovered_at": iso_now,
                 "vertical": vertical,
             }
-            if fn not in seen or repo.get("stargazers_count", 0) > seen[fn].get("stargazers_count", 0):
-                seen[fn] = repo
+            cleaned_batch.append(repo)
+        if cleaned_batch:
+            valid_batches.append(cleaned_batch)
 
-    return sorted(seen.values(), key=lambda r: r.get("stargazers_count", 0), reverse=True)[:limit]
+    return _allocate_round_robin(valid_batches, limit)
 
 
 def _age_days(created_at: str) -> int:

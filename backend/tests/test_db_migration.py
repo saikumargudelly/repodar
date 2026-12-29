@@ -106,3 +106,50 @@ def test_compare_repos_db_lookup(db_session):
         assert data[0]["sustainability_label"] == "GREEN"
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+def test_github_id_allows_multiple_nulls_and_rejects_duplicates(db_session):
+    from sqlalchemy.exc import IntegrityError
+
+    r1 = Repository(
+        id=str(uuid.uuid4()),
+        owner="null-org-1",
+        name="repo-1",
+        category="AI / ML",
+        github_url="https://github.com/null-org-1/repo-1",
+        github_id=None,
+    )
+    r2 = Repository(
+        id=str(uuid.uuid4()),
+        owner="null-org-2",
+        name="repo-2",
+        category="AI / ML",
+        github_url="https://github.com/null-org-2/repo-2",
+        github_id=None,
+    )
+    db_session.add_all([r1, r2])
+    db_session.commit()
+
+    r3 = Repository(
+        id=str(uuid.uuid4()),
+        owner="PurpleAILAB",
+        name="Decepticon",
+        category="AI / ML",
+        github_url="https://github.com/PurpleAILAB/Decepticon",
+        github_id=997390194,
+    )
+    db_session.add(r3)
+    db_session.commit()
+
+    r4 = Repository(
+        id=str(uuid.uuid4()),
+        owner="BitterSecurity",
+        name="Decepticon",
+        category="AI / ML",
+        github_url="https://github.com/BitterSecurity/Decepticon",
+        github_id=997390194,
+    )
+    db_session.add(r4)
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()

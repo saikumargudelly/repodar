@@ -382,3 +382,61 @@ class TestCalcAgeDays:
     def test_invalid_string_returns_zero(self):
         from app.services.ingestion import _calc_age_days
         assert _calc_age_days("not-a-date") == 0
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# _persist_daily_metrics_sync
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestPersistDailyMetricsSync:
+    def test_updates_repository_snapshot_and_last_fetched_at(self, patch_session):
+        """Regression: Repository.description must be projected so repo_updates persist."""
+        from app.services.ingestion import _persist_daily_metrics_sync
+
+        s = patch_session()
+        repo = make_repo(
+            s,
+            owner="BitterSecurity",
+            name="Decepticon",
+            is_active=True,
+        )
+        repo.description = "Autonomous Hacking Agent for Red Team"
+        repo.primary_language = "Python"
+        repo.stars_snapshot = 7188
+        repo.last_fetched_at = None
+        s.commit()
+        repo_id = repo.id
+        s.close()
+
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        summary, _ = _persist_daily_metrics_sync(
+            metrics_list=[{
+                "repo_id": repo_id,
+                "stars": 28875,
+                "forks": 5078,
+                "watchers": 168,
+                "contributors": 12,
+                "open_issues": 108,
+                "closed_issues": 40,
+                "open_prs": 5,
+                "merged_prs": 20,
+                "releases": 3,
+                "commit_count": 10,
+                "commit_is_delta": False,
+                "primary_language": "Python",
+                "topics": ["agent", "ai", "cybersecurity"],
+                "language_breakdown": {"Python": 100.0},
+            }],
+            today=now.date(),
+            now=now,
+        )
+
+        assert summary["inserted"] == 1
+        assert summary["failed"] == 0
+
+        check = patch_session()
+        updated = check.get(Repository, repo_id)
+        assert updated.stars_snapshot == 28875
+        assert updated.last_fetched_at is not None
+        assert check.query(DailyMetric).filter_by(repo_id=repo_id).count() == 1
+        check.close()

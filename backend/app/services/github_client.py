@@ -69,6 +69,8 @@ def _build_graphql_query(repos: list[dict], since_map: dict[str, str]) -> str:
         alias = f"r{i}"
         fragments.append(f"""
   {alias}: repository(owner: "{r['owner']}", name: "{r['name']}") {{
+    databaseId
+    nameWithOwner
     stargazerCount
     forkCount
     watchers {{ totalCount }}
@@ -200,7 +202,14 @@ async def _get_repo_rest_fallback(session: aiohttp.ClientSession, owner: str, na
                 logger.warning(f"REST fallback {owner}/{name}: HTTP {resp.status}")
                 return None
             data = await resp.json()
+            raw_id = data.get("id")
+            gh_id = raw_id if isinstance(raw_id, int) and not isinstance(raw_id, bool) and raw_id > 0 else None
+            resolved_full = data.get("full_name") or ""
+            resolved_owner, resolved_name = (resolved_full.split("/", 1) if "/" in resolved_full else (owner, name))
             return {
+                "github_id": gh_id,
+                "owner": resolved_owner,
+                "name": resolved_name,
                 "stars": data.get("stargazers_count", 0),
                 "forks": data.get("forks_count", 0),
                 "watchers": data.get("subscribers_count", 0),
@@ -334,10 +343,15 @@ async def fetch_repo_metrics(
                 if gdata:
                     lang_edges = gdata.get("languages", {}).get("edges", [])
                     topic_nodes = gdata.get("repositoryTopics", {}).get("nodes", [])
+                    raw_id = gdata.get("databaseId")
+                    gh_id = raw_id if isinstance(raw_id, int) and not isinstance(raw_id, bool) and raw_id > 0 else None
+                    nwo = gdata.get("nameWithOwner") or ""
+                    resolved_owner, resolved_name = (nwo.split("/", 1) if "/" in nwo else (repo["owner"], repo["name"]))
                     results[repo["id"]] = {
                         "repo_id": repo["id"],
-                        "owner": repo["owner"],
-                        "name": repo["name"],
+                        "github_id": gh_id,
+                        "owner": resolved_owner,
+                        "name": resolved_name,
                         "stars": gdata.get("stargazerCount", 0),
                         "forks": gdata.get("forkCount", 0),
                         "watchers": gdata.get("watchers", {}).get("totalCount", 0),

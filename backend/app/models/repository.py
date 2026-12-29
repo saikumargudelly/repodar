@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional, List, TYPE_CHECKING
 
-from sqlalchemy import String, Integer, DateTime, Text, Boolean, Index
+from sqlalchemy import BigInteger, String, Integer, DateTime, Text, Boolean, Index
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 
 from app.database import Base
@@ -28,6 +28,7 @@ class Repository(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
+    github_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True, unique=True, index=True, default=None)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     owner: Mapped[str] = mapped_column(String(255), nullable=False)
     category: Mapped[str] = mapped_column(String(100), nullable=False, index=True)

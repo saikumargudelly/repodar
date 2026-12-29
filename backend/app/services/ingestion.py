@@ -58,6 +58,7 @@ DISCOVERY_SEARCHES = [
     ("1d",  "ai_ml",     150),  # 150 daily AI/ML results due to high volume
     ("7d",  "ai_ml",     100),
     ("30d", "ai_ml",     100),
+    ("90d", "ai_ml",     100),  # Search API path (1d/7d/30d only scrape Trending)
     # ── Dev Tools ────────────────────────────────────────────────────
     ("1d",  "devtools",   75),  # Now has 1d trending too
     ("7d",  "devtools",   75),
@@ -119,6 +120,12 @@ def _parse_github_created_at(created_at_str: str | None) -> datetime | None:
         return None
 
 
+def _parse_github_id(val) -> int | None:
+    if isinstance(val, int) and not isinstance(val, bool) and val > 0:
+        return val
+    return None
+
+
 def _calc_age_days(created_at_str: str) -> int:
     """Calculate repo age in days from ISO timestamp string."""
     created = _parse_github_created_at(created_at_str)
@@ -163,6 +170,7 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
         # repo_summary, topics, tech_stack_json) that are never read here.
         _repo_rows = db.query(
             Repository.id,
+            Repository.github_id,
             Repository.owner,
             Repository.name,
             Repository.is_active,
@@ -170,11 +178,13 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
             Repository.github_created_at,
         ).all()
         existing_map = {f"{r.owner.lower()}/{r.name.lower()}": r for r in _repo_rows}
+        existing_by_gh_id = {r.github_id: r for r in _repo_rows if r.github_id is not None}
 
         active_to_refresh_ids = []
         inactive_to_reactivate_ids = []
-        existing_age_updates = []
+        existing_meta_updates = []
         new_repos = []
+        seen_new_gh_ids: set[int] = set()
 
         for slug, repo_data in seen_slugs.items():
             try:
@@ -187,10 +197,13 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
                 if not owner or not name:
                     continue
 
+                gh_id = _parse_github_id(repo_data.get("id"))
                 gh_created_at = _parse_github_created_at(repo_data.get("created_at"))
                 computed_age = max((now - gh_created_at).days, 0) if gh_created_at else 0
 
-                existing = existing_map.get(f"{owner.lower()}/{name.lower()}")
+                target_slug = f"{owner.lower()}/{name.lower()}"
+                existing_by_slug = existing_map.get(target_slug)
+                existing = (existing_by_gh_id.get(gh_id) if gh_id is not None else None) or existing_by_slug
 
                 if existing:
                     if existing.is_active:
@@ -199,13 +212,32 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
                     else:
                         inactive_to_reactivate_ids.append(existing.id)
                         reactivated += 1
+                    meta_patch: dict = {"id": existing.id}
                     if gh_created_at and (existing.github_created_at is None or (existing.age_days or 0) == 0):
-                        existing_age_updates.append({
-                            "id": existing.id,
-                            "github_created_at": gh_created_at,
-                            "age_days": computed_age,
-                        })
+                        meta_patch["github_created_at"] = gh_created_at
+                        meta_patch["age_days"] = computed_age
+                    if gh_id is not None and existing.github_id is None and gh_id not in existing_by_gh_id:
+                        meta_patch["github_id"] = gh_id
+                        existing_by_gh_id[gh_id] = existing
+                    # Reconcile rename/transfer in place only when target slug is unclaimed
+                    old_slug = f"{existing.owner.lower()}/{existing.name.lower()}"
+                    if gh_id is not None and existing.github_id == gh_id and old_slug != target_slug:
+                        if existing_by_slug is None or existing_by_slug.id == existing.id:
+                            meta_patch["owner"] = owner
+                            meta_patch["name"] = name
+                            meta_patch["github_url"] = repo_data.get("html_url", f"https://github.com/{owner}/{name}")
+                            existing_map.pop(old_slug, None)
+                            existing_map[target_slug] = existing
+                        else:
+                            logger.warning(
+                                f"Skipping rename {old_slug} -> {target_slug} (github_id={gh_id}): "
+                                f"target slug already occupied by {existing_by_slug.id}"
+                            )
+                    if len(meta_patch) > 1:
+                        existing_meta_updates.append(meta_patch)
                 else:
+                    if gh_id is not None and gh_id in seen_new_gh_ids:
+                        continue
                     from app.services.ecosystem import EcosystemClassifier
                     inferred_cat, inferred_cats = EcosystemClassifier.infer_category(repo_data)
                     description = (repo_data.get("description") or "")[:500]
@@ -217,6 +249,7 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
 
                     new_repo = Repository(
                         id=str(uuid.uuid4()),
+                        github_id=gh_id,
                         owner=owner,
                         name=name,
                         category=inferred_cat,
@@ -236,6 +269,10 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
                         last_seen_trending=now,
                     )
                     new_repos.append(new_repo)
+                    if gh_id is not None:
+                        seen_new_gh_ids.add(gh_id)
+                        existing_by_gh_id[gh_id] = new_repo
+                    existing_map[target_slug] = new_repo
                     discovered += 1
             except Exception as e:
                 logger.error(f"Error processing discovered repo {slug}: {e}")
@@ -260,8 +297,8 @@ def _persist_discovered_repos_sync(seen_slugs: dict, now: datetime, run_full_sea
                 {Repository.last_seen_trending: now, Repository.is_active: True},
                 synchronize_session=False
             )
-        if existing_age_updates:
-            db.bulk_update_mappings(Repository, existing_age_updates)
+        if existing_meta_updates:
+            db.bulk_update_mappings(Repository, existing_meta_updates)
         if new_repos:
             db.bulk_save_objects(new_repos)
 
@@ -324,14 +361,19 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
         # Project all columns accessed during ingestion and high-momentum checks to prevent KeyErrors
         repos = db.query(
             Repository.id,
+            Repository.github_id,
             Repository.owner,
             Repository.name,
+            Repository.description,
             Repository.primary_language,
             Repository.topics,
             Repository.stars_snapshot,
             Repository.age_days,
             Repository.github_created_at,
         ).filter(Repository.is_active == True).all()  # noqa: E712
+        claimed_gh_ids = {
+            row[0] for row in db.query(Repository.github_id).filter(Repository.github_id.isnot(None)).all()
+        }
         
         today_start = datetime.combine(today, datetime.min.time())
         today_end   = datetime.combine(today, datetime.max.time())
@@ -401,6 +443,42 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
                     )
 
                 existing = existing_today.get(repo_id)
+                pending_repo_update = None
+
+                if repo_id in repo_map:
+                    repo = repo_map[repo_id]
+                    topics_val = m.get("topics") if m.get("topics") is not None else repo.topics
+                    desc_val = repo.description or ""
+                    lang_val = m.get("primary_language") or repo.primary_language or ""
+                    name_val = repo.name
+                    
+                    temp_repo = {
+                        "name": name_val,
+                        "topics": topics_val,
+                        "description": desc_val,
+                        "primary_language": lang_val,
+                    }
+                    
+                    from app.services.ecosystem import EcosystemClassifier
+                    inferred_cat, inferred_cats = EcosystemClassifier.infer_category(temp_repo)
+
+                    gh_created_at = _parse_github_created_at(m.get("repo_created_at")) or repo.github_created_at
+                    pending_repo_update = {
+                        "id": repo.id,
+                        "primary_language": lang_val,
+                        "topics": topics_val,
+                        "category": inferred_cat,
+                        "categories": inferred_cats,
+                        "stars_snapshot": m.get("stars", 0),
+                        "last_fetched_at": now,
+                    }
+                    if gh_created_at is not None:
+                        pending_repo_update["github_created_at"] = gh_created_at
+                        pending_repo_update["age_days"] = max((now - gh_created_at).days, 0)
+                    incoming_gh_id = _parse_github_id(m.get("github_id"))
+                    if incoming_gh_id is not None and repo.github_id is None and incoming_gh_id not in claimed_gh_ids:
+                        pending_repo_update["github_id"] = incoming_gh_id
+                        claimed_gh_ids.add(incoming_gh_id)
 
                 if existing:
                     metric_updates.append({
@@ -449,38 +527,8 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
                     existing_today[repo_id] = metric
                     inserted += 1
 
-                if repo_id in repo_map:
-                    repo = repo_map[repo_id]
-                    topics_val = m.get("topics") if m.get("topics") is not None else repo.topics
-                    desc_val = repo.description or ""
-                    lang_val = m.get("primary_language") or repo.primary_language or ""
-                    name_val = repo.name
-                    
-                    temp_repo = {
-                        "name": name_val,
-                        "topics": topics_val,
-                        "description": desc_val,
-                        "primary_language": lang_val,
-                    }
-                    
-                    from app.services.ecosystem import EcosystemClassifier
-                    inferred_cat, inferred_cats = EcosystemClassifier.infer_category(temp_repo)
-
-                    gh_created_at = _parse_github_created_at(m.get("repo_created_at")) or repo.github_created_at
-                    repo_update_payload = {
-                        "id": repo.id,
-                        "primary_language": lang_val,
-                        "topics": topics_val,
-                        "category": inferred_cat,
-                        "categories": inferred_cats,
-                        "stars_snapshot": m.get("stars", 0),
-                        "last_fetched_at": now,
-                    }
-                    if gh_created_at is not None:
-                        repo_update_payload["github_created_at"] = gh_created_at
-                        repo_update_payload["age_days"] = max((now - gh_created_at).days, 0)
-
-                    repo_updates.append(repo_update_payload)
+                if pending_repo_update is not None:
+                    repo_updates.append(pending_repo_update)
 
             except Exception as e:
                 logger.error(f"Failed to prepare metric for repo {repo_id}: {e}")
