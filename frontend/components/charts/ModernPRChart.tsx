@@ -68,13 +68,13 @@ export function ModernPRChart({ data, period }: ModernPRChartProps) {
       [...data]
         .sort(
           (a, b) =>
-            b.total_merged_prs +
+            b.period_pr_gain +
             b.avg_open_prs -
-            (a.total_merged_prs + a.avg_open_prs)
+            (a.period_pr_gain + a.avg_open_prs)
         )
         .map((cat) => ({
           category: cat.category,
-          totalPRs: cat.total_merged_prs,
+          totalPRs: cat.period_pr_gain,
           avgOpenPRs: cat.avg_open_prs,
           color: CATEGORY_COLORS[cat.category] ?? "#6b7280",
         })),
@@ -109,7 +109,7 @@ export function ModernPRChart({ data, period }: ModernPRChartProps) {
               textAlign: "right",
             }}
           >
-            {periodLabel} · merged vs open
+            {periodLabel} merged vs current open
           </span>
         </div>
       </div>

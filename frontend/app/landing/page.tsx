@@ -849,13 +849,15 @@ export default function LandingPage() {
                         <span className="ld-mock-cat-name">{cat.category}</span>
                         <span
                           className="ld-mock-cat-growth"
-                          style={{ color: cat.mom_growth_pct >= 0 ? "var(--accent-green)" : "var(--accent-red)" }}
+                          style={{ color: cat.mom_growth_pct == null ? "var(--text-muted)" : cat.mom_growth_pct >= 0 ? "var(--accent-green)" : "var(--accent-red)" }}
                         >
-                          {cat.mom_growth_pct >= 0 ? "+" : ""}{cat.mom_growth_pct.toFixed(1)}% MOM
+                          {cat.mom_growth_pct == null
+                            ? "not enough data"
+                            : `${cat.mom_growth_pct >= 0 ? "+" : ""}${cat.mom_growth_pct.toFixed(1)}%`}
                         </span>
                       </div>
                       <div className="ld-mock-progress-bg">
-                        <div className="ld-mock-progress-bar" style={{ width: `${Math.min(100, Math.max(10, cat.trend_composite * 100))}%`, background: cat.mom_growth_pct >= 0 ? "var(--accent-yellow)" : "var(--accent-red)" }} />
+                        <div className="ld-mock-progress-bar" style={{ width: `${Math.min(100, Math.max(10, cat.trend_composite * 100))}%`, background: cat.mom_growth_pct == null ? "var(--text-muted)" : cat.mom_growth_pct >= 0 ? "var(--accent-yellow)" : "var(--accent-red)" }} />
                       </div>
                     </div>
                   ))

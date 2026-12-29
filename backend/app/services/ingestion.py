@@ -356,6 +356,27 @@ def _get_active_repos_sync() -> tuple[list[dict], dict[str, str]]:
         db.close()
 
 
+def compute_safe_metric_delta(
+    current: int | None,
+    last_good: int | None,
+) -> tuple[int, int]:
+    """
+    Guard cumulative counters (stars, merged_prs) against failed/partial fetches
+    that return None or 0 after a positive value has already been observed.
+
+    Returns (effective_value, safe_delta):
+    - If current is missing (None) or 0 while last_good > 0, keep last_good and emit delta=0.
+    - Otherwise compare current against last_good (or current itself if no prior good value).
+    """
+    prev_val = int(last_good) if last_good is not None and last_good > 0 else 0
+    if (current is None or current <= 0) and prev_val > 0:
+        return prev_val, 0
+    curr_val = int(current or 0)
+    if prev_val > 0:
+        return curr_val, max(curr_val - prev_val, 0)
+    return curr_val, 0
+
+
 def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) -> tuple[dict, list]:
     db = SessionLocal()
     try:
@@ -416,6 +437,19 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
         )
         prev_metrics_map = {row.repo_id: row for row in prev_metrics_list}
 
+        prev_good_stars_map = dict(
+            db.query(DailyMetric.repo_id, _func.max(DailyMetric.stars))
+            .filter(DailyMetric.captured_at < today_start, DailyMetric.stars > 0)
+            .group_by(DailyMetric.repo_id)
+            .all()
+        )
+        prev_good_pr_map = dict(
+            db.query(DailyMetric.repo_id, _func.max(DailyMetric.merged_prs))
+            .filter(DailyMetric.captured_at < today_start, DailyMetric.merged_prs > 0)
+            .group_by(DailyMetric.repo_id)
+            .all()
+        )
+
         new_metrics = []
         metric_updates = []
         repo_updates = []
@@ -425,10 +459,14 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
             try:
                 prev = prev_metrics_map.get(repo_id)
 
-                daily_star_delta = max(m["stars"] - (prev.stars if prev else m["stars"]), 0)
+                eff_stars, daily_star_delta = compute_safe_metric_delta(
+                    m.get("stars"),
+                    prev_good_stars_map.get(repo_id, prev.stars if prev else None),
+                )
                 daily_fork_delta = max(m["forks"] - (prev.forks if prev else m["forks"]), 0)
-                daily_pr_delta   = max(
-                    m.get("merged_prs", 0) - (prev.merged_prs if prev else m.get("merged_prs", 0)), 0
+                eff_merged_prs, daily_pr_delta = compute_safe_metric_delta(
+                    m.get("merged_prs"),
+                    prev_good_pr_map.get(repo_id, prev.merged_prs if prev else None),
                 )
 
                 raw_commit = m.get("commit_count", 0)
@@ -485,14 +523,14 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
                     metric_updates.append({
                         "id": existing.id,
                         "captured_at": now,
-                        "stars": m.get("stars", 0),
+                        "stars": eff_stars,
                         "forks": m.get("forks", 0),
                         "watchers": m.get("watchers", 0),
                         "contributors": m.get("contributors", 0),
                         "open_issues": m.get("open_issues", 0),
                         "closed_issues": m.get("closed_issues"),
                         "open_prs": m.get("open_prs", 0),
-                        "merged_prs": m.get("merged_prs", 0),
+                        "merged_prs": eff_merged_prs,
                         "releases": m.get("releases", 0),
                         "commit_count": commit_count,
                         "daily_star_delta": daily_star_delta,
@@ -508,14 +546,14 @@ def _persist_daily_metrics_sync(metrics_list: list, today: date, now: datetime) 
                         id=new_id,
                         repo_id=repo_id,
                         captured_at=now,
-                        stars=m.get("stars", 0),
+                        stars=eff_stars,
                         forks=m.get("forks", 0),
                         watchers=m.get("watchers", 0),
                         contributors=m.get("contributors", 0),
                         open_issues=m.get("open_issues", 0),
                         closed_issues=m.get("closed_issues"),
                         open_prs=m.get("open_prs", 0),
-                        merged_prs=m.get("merged_prs", 0),
+                        merged_prs=eff_merged_prs,
                         releases=m.get("releases", 0),
                         commit_count=commit_count,
                         daily_star_delta=daily_star_delta,

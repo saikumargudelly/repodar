@@ -168,16 +168,19 @@ def get_weekly_report(db: Session = Depends(get_db)):
     cat_data = compute_category_growth()
     category_momentum = []
     for c in cat_data:
-        if c["mom_growth_pct"] > 5:
+        mg = c.get("mom_growth_pct")
+        if mg is None:
+            signal = "Insufficient Data"
+        elif mg > 5:
             signal = "Accelerating"
-        elif c["mom_growth_pct"] < -5:
+        elif mg < -5:
             signal = "Decelerating"
         else:
             signal = "Stable"
         category_momentum.append(CategoryShift(
             category=c["category"],
             weekly_velocity=c["weekly_velocity"],
-            mom_growth_pct=c["mom_growth_pct"],
+            mom_growth_pct=mg if mg is not None else 0.0,
             signal=signal,
         ))
 
@@ -279,7 +282,8 @@ def get_monthly_report(db: Session = Depends(get_db)):
     category_dominance = sorted(cat_data, key=lambda x: x["total_stars"], reverse=True)
 
     top_cat = category_dominance[0]["category"] if category_dominance else "AI Infrastructure"
-    fastest_growing = max(cat_data, key=lambda x: x["mom_growth_pct"], default={}).get("category", "Unknown") if cat_data else "Unknown"
+    comparable = [x for x in cat_data if x.get("mom_growth_pct") is not None]
+    fastest_growing = max(comparable, key=lambda x: x["mom_growth_pct"], default={}).get("category", "Unknown") if comparable else "Unknown"
 
     macro_summary = (
         f"In {month_label}, the AI infrastructure ecosystem continued rapid expansion. "
@@ -307,7 +311,7 @@ def get_monthly_report(db: Session = Depends(get_db)):
     )
 
     # Infra layer shifts: categories with highest MoM growth from real data
-    accel_cats = sorted(cat_data, key=lambda x: x["mom_growth_pct"], reverse=True)[:2]
+    accel_cats = sorted(comparable, key=lambda x: x["mom_growth_pct"], reverse=True)[:2]
     accel_names = " and ".join(
         f"{c['category']} (+{c['mom_growth_pct']:.1f}% MoM)" for c in accel_cats
     ) if accel_cats else "Insufficient data for MoM comparison"

@@ -438,13 +438,15 @@ class CategoryMetrics(BaseModel):
     total_stars: int
     total_contributors: int = 0
     total_merged_prs: int = 0
-    weekly_velocity: float
-    mom_growth_pct: float
+    weekly_velocity: Optional[float] = None
+    mom_growth_pct: Optional[float] = None
     repo_count: int
     period_star_gain: int = 0
     period_pr_gain: int = 0
     avg_open_prs: float = 0.0
     trend_composite: float = 0.0
+    data_as_of: Optional[str] = None
+    data_days_available: Optional[int] = None
 
 
 class AlertResponse(BaseModel):
@@ -876,6 +878,17 @@ def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[Cat
             .all()
         )
     if cached:
+        dm_bounds = db.query(
+            func.min(DailyMetric.captured_at),
+            func.max(DailyMetric.captured_at),
+        ).first()
+        earliest_dm_dt, latest_dm_dt = dm_bounds if dm_bounds else (None, None)
+        data_as_of = latest_dm_dt.date().isoformat() if latest_dm_dt else selected_date.isoformat()
+        data_days_available = (
+            max((latest_dm_dt.date() - earliest_dm_dt.date()).days, 0)
+            if (earliest_dm_dt and latest_dm_dt)
+            else 0
+        )
         return [
             CategoryMetrics(
                 category=c.category,
@@ -889,10 +902,12 @@ def _load_category_growth_metrics(db: Session, period_days: int = 7) -> List[Cat
                 period_pr_gain=c.period_pr_gain,
                 avg_open_prs=c.avg_open_prs,
                 trend_composite=c.trend_composite,
+                data_as_of=data_as_of,
+                data_days_available=data_days_available,
             )
             for c in sorted(cached, key=lambda x: x.trend_composite, reverse=True)
         ]
-    return [CategoryMetrics(**c) for c in compute_category_growth(days=period_days)]
+    return [CategoryMetrics(**c) for c in compute_category_growth(days=period_days, db=db)]
 
 
 @router.get("/overview", response_model=OverviewResponse)

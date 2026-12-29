@@ -1779,7 +1779,12 @@ export default function OverviewPage() {
     queryFn: () => api.getOverview(vertical, period),
   });
 
-  const { data: categoriesData } = useQuery({
+  const {
+    data: categoriesData,
+    isLoading: categoriesLoading,
+    error: categoriesError,
+    refetch: refetchCategories,
+  } = useQuery({
     queryKey: ["categories", period, vertical],
     queryFn: () => api.getCategories(period, vertical),
   });
@@ -1861,7 +1866,7 @@ export default function OverviewPage() {
   }
 
   const greenCount = overview.healthy_repos;
-  const topCat = (categoriesData ?? overview.category_growth)[0];
+  const topCat = categoriesData?.[0];
   const topLeaderEntry = leaderboard?.entries[0];
   const verticalLabel = VERTICALS.find((v) => v.key === vertical)?.label ?? "All";
 
@@ -1972,7 +1977,17 @@ export default function OverviewPage() {
             alignItems: "center",
             gap: "8px",
           }}>
-            <span>As of {formatAsOfTimestamp(overview.as_of)} · {PERIODS.find(p => p.key === period)?.label ?? period} · {verticalLabel === "All" ? "All Ecosystem" : verticalLabel}</span>
+            <span>
+              As of {formatAsOfTimestamp(categoriesData?.[0]?.data_as_of ?? overview.as_of)} · {PERIODS.find(p => p.key === period)?.label ?? period} · {verticalLabel === "All" ? "All Ecosystem" : verticalLabel}
+              {(() => {
+                const avail = categoriesData?.[0]?.data_days_available;
+                const reqDays: Record<Period, number> = { "1d": 1, "7d": 7, "30d": 30, "90d": 90, "365d": 365, "3y": 1095, "5y": 1825 };
+                if (typeof avail === "number" && avail < reqDays[period]) {
+                  return ` · only ${avail} days of data available`;
+                }
+                return "";
+              })()}
+            </span>
             {showMine && (
               <span style={{
                 display: "inline-flex",
@@ -2096,7 +2111,22 @@ export default function OverviewPage() {
 
         {/* Row 2: Category Trend Score (8 cols) & Sustainability Ranking (4 cols) */}
         <div className="bento-col-8">
-          <ModernCategoryTrendScore data={categoriesData ?? overview.category_growth} period={period} />
+          {categoriesLoading ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", color: "var(--text-muted)", fontSize: "13px" }}>
+              Loading category metrics…
+            </div>
+          ) : categoriesError ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "10px", padding: "24px", color: "var(--accent-red)", fontSize: "13px", textAlign: "center" }}>
+              <span>Failed to load category metrics: {categoriesError instanceof Error ? categoriesError.message : "Unknown error"}</span>
+              <button onClick={() => void refetchCategories()} className="btn-cyber btn-cyber-cyan" style={{ padding: "6px 14px", fontSize: "12px" }}>Retry</button>
+            </div>
+          ) : !categoriesData || categoriesData.length === 0 ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", color: "var(--text-muted)", fontSize: "13px" }}>
+              No category data available for this period.
+            </div>
+          ) : (
+            <ModernCategoryTrendScore data={categoriesData} period={period} />
+          )}
         </div>
         <div className="bento-col-4">
           <SustainabilityRanking repos={overview.sustainability_ranking} />
@@ -2104,10 +2134,40 @@ export default function OverviewPage() {
 
         {/* Row 3: Stars Distribution (8 cols) & PR Activity (4 cols) */}
         <div className="bento-col-8">
-          <ModernCategoryCards data={categoriesData ?? overview.category_growth} />
+          {categoriesLoading ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", color: "var(--text-muted)", fontSize: "13px" }}>
+              Loading star distribution…
+            </div>
+          ) : categoriesError ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "10px", padding: "24px", color: "var(--accent-red)", fontSize: "13px", textAlign: "center" }}>
+              <span>Failed to load star distribution.</span>
+              <button onClick={() => void refetchCategories()} className="btn-cyber btn-cyber-cyan" style={{ padding: "6px 14px", fontSize: "12px" }}>Retry</button>
+            </div>
+          ) : !categoriesData || categoriesData.length === 0 ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", color: "var(--text-muted)", fontSize: "13px" }}>
+              No star distribution data available for this period.
+            </div>
+          ) : (
+            <ModernCategoryCards data={categoriesData} />
+          )}
         </div>
         <div className="bento-col-4">
-          <ModernPRChart data={categoriesData ?? overview.category_growth} period={period} />
+          {categoriesLoading ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", color: "var(--text-muted)", fontSize: "13px" }}>
+              Loading PR activity…
+            </div>
+          ) : categoriesError ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "10px", padding: "24px", color: "var(--accent-red)", fontSize: "13px", textAlign: "center" }}>
+              <span>Failed to load PR activity.</span>
+              <button onClick={() => void refetchCategories()} className="btn-cyber btn-cyber-cyan" style={{ padding: "6px 14px", fontSize: "12px" }}>Retry</button>
+            </div>
+          ) : !categoriesData || categoriesData.length === 0 ? (
+            <div className="panel bento-card-row2" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", color: "var(--text-muted)", fontSize: "13px" }}>
+              No PR activity data available for this period.
+            </div>
+          ) : (
+            <ModernPRChart data={categoriesData} period={period} />
+          )}
         </div>
 
         {/* Row 4: Ecosystem Map (12 cols) */}

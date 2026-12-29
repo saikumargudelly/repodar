@@ -19,6 +19,7 @@ Design notes
 
 import uuid
 from datetime import date, datetime, timezone
+from typing import Optional
 
 from sqlalchemy import String, Integer, Float, Date, DateTime, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column
@@ -58,8 +59,8 @@ class CategoryMetricDaily(Base):
     # ------------------------------------------------------------------
     # Velocity / growth signals (raw, before normalisation)
     # ------------------------------------------------------------------
-    weekly_velocity: Mapped[float] = mapped_column(Float, default=0.0)
-    mom_growth_pct: Mapped[float] = mapped_column(Float, default=0.0)
+    weekly_velocity: Mapped[Optional[float]] = mapped_column(Float, nullable=True, default=None)
+    mom_growth_pct: Mapped[Optional[float]] = mapped_column(Float, nullable=True, default=None)
 
     # ------------------------------------------------------------------
     # Composite trend score (0-1, min-max normalised across categories)

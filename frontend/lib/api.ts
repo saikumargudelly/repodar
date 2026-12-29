@@ -339,13 +339,15 @@ export interface CategoryMetrics {
   total_stars: number;
   total_contributors: number;
   total_merged_prs: number;
-  weekly_velocity: number;
-  mom_growth_pct: number;
+  weekly_velocity: number | null;
+  mom_growth_pct: number | null;
   repo_count: number;
   period_star_gain: number;
   period_pr_gain: number;
   avg_open_prs: number;
   trend_composite: number;
+  data_as_of?: string | null;
+  data_days_available?: number | null;
 }
 
 export interface AlertResponse {

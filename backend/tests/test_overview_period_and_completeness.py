@@ -79,7 +79,7 @@ def test_falls_back_to_live_compute_when_no_cached_rows(db_session):
     }
     with patch("app.routers.dashboard.compute_category_growth", return_value=[fallback_row]) as mock_compute:
         result = _load_category_growth_metrics(db_session, period_days=90)
-        mock_compute.assert_called_once_with(days=90)
+        mock_compute.assert_called_once_with(days=90, db=db_session)
         assert len(result) == 1
         assert result[0].category == "live_cat"
 

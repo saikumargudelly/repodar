@@ -176,9 +176,9 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
   const [animated, setAnimated] = useState(false);
 
-  const total = useMemo(() => data.reduce((s, c) => s + c.total_stars, 0), [data]);
+  const total = useMemo(() => data.reduce((s, c) => s + Math.max(c.period_star_gain ?? 0, 0), 0), [data]);
   const sortedData = useMemo(
-    () => [...data].sort((a, b) => b.total_stars - a.total_stars),
+    () => [...data].sort((a, b) => (b.period_star_gain ?? 0) - (a.period_star_gain ?? 0)),
     [data]
   );
 
@@ -214,35 +214,13 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
     
     let items = [];
     if (sortedData.length <= 6) {
-      items = sortedData.map((c, idx) => ({
-        name: c.category,
-        stars: c.total_stars,
-        percentage: total > 0 ? (c.total_stars / total) * 100 : 0,
-        mom_growth_pct: c.mom_growth_pct || 0,
-        weekly_velocity: c.weekly_velocity || 0,
-        repo_count: c.repo_count || 0,
-        avg_open_prs: c.avg_open_prs || 0,
-        trend_composite: c.trend_composite || 0,
-        total_contributors: c.total_contributors || 0,
-        color: categoryColorMap[c.category] ?? "#6b7280",
-        rank: idx + 1,
-      }));
-    } else {
-      const top5 = sortedData.slice(0, 5);
-      const othersStars = sortedData.slice(5).reduce((sum, c) => sum + c.total_stars, 0);
-      const othersRepos = sortedData.slice(5).reduce((sum, c) => sum + (c.repo_count || 0), 0);
-      const othersVelocity = sortedData.slice(5).reduce((sum, c) => sum + (c.weekly_velocity || 0), 0);
-      const othersGrowth = sortedData.slice(5).reduce((sum, c) => sum + (c.mom_growth_pct || 0), 0) / (sortedData.length - 5);
-      const othersAvgOpenPRs = sortedData.slice(5).reduce((sum, c) => sum + (c.avg_open_prs || 0), 0) / (sortedData.length - 5);
-      const othersTrend = sortedData.slice(5).reduce((sum, c) => sum + (c.trend_composite || 0), 0) / (sortedData.length - 5);
-      const othersContributors = sortedData.slice(5).reduce((sum, c) => sum + (c.total_contributors || 0), 0);
-      
-      items = [
-        ...top5.map((c, idx) => ({
+      items = sortedData.map((c, idx) => {
+        const gain = Math.max(c.period_star_gain ?? 0, 0);
+        return {
           name: c.category,
-          stars: c.total_stars,
-          percentage: total > 0 ? (c.total_stars / total) * 100 : 0,
-          mom_growth_pct: c.mom_growth_pct || 0,
+          stars: gain,
+          percentage: total > 0 ? (gain / total) * 100 : 0,
+          mom_growth_pct: c.mom_growth_pct ?? null,
           weekly_velocity: c.weekly_velocity || 0,
           repo_count: c.repo_count || 0,
           avg_open_prs: c.avg_open_prs || 0,
@@ -250,12 +228,43 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
           total_contributors: c.total_contributors || 0,
           color: categoryColorMap[c.category] ?? "#6b7280",
           rank: idx + 1,
-        })),
+        };
+      });
+    } else {
+      const top5 = sortedData.slice(0, 5);
+      const othersStars = sortedData.slice(5).reduce((sum, c) => sum + Math.max(c.period_star_gain ?? 0, 0), 0);
+      const othersRepos = sortedData.slice(5).reduce((sum, c) => sum + (c.repo_count || 0), 0);
+      const othersVelocity = sortedData.slice(5).reduce((sum, c) => sum + (c.weekly_velocity || 0), 0);
+      const comparableOthers = sortedData.slice(5).filter((c) => c.mom_growth_pct != null);
+      const othersGrowth = comparableOthers.length > 0
+        ? comparableOthers.reduce((sum, c) => sum + (c.mom_growth_pct as number), 0) / comparableOthers.length
+        : null;
+      const othersAvgOpenPRs = sortedData.slice(5).reduce((sum, c) => sum + (c.avg_open_prs || 0), 0) / (sortedData.length - 5);
+      const othersTrend = sortedData.slice(5).reduce((sum, c) => sum + (c.trend_composite || 0), 0) / (sortedData.length - 5);
+      const othersContributors = sortedData.slice(5).reduce((sum, c) => sum + (c.total_contributors || 0), 0);
+      
+      items = [
+        ...top5.map((c, idx) => {
+          const gain = Math.max(c.period_star_gain ?? 0, 0);
+          return {
+            name: c.category,
+            stars: gain,
+            percentage: total > 0 ? (gain / total) * 100 : 0,
+            mom_growth_pct: c.mom_growth_pct ?? null,
+            weekly_velocity: c.weekly_velocity || 0,
+            repo_count: c.repo_count || 0,
+            avg_open_prs: c.avg_open_prs || 0,
+            trend_composite: c.trend_composite || 0,
+            total_contributors: c.total_contributors || 0,
+            color: categoryColorMap[c.category] ?? "#6b7280",
+            rank: idx + 1,
+          };
+        }),
         {
           name: "Others",
           stars: othersStars,
           percentage: total > 0 ? (othersStars / total) * 100 : 0,
-          mom_growth_pct: othersGrowth || 0,
+          mom_growth_pct: othersGrowth,
           weekly_velocity: othersVelocity || 0,
           repo_count: othersRepos || 0,
           avg_open_prs: othersAvgOpenPRs || 0,
@@ -282,7 +291,7 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
       name: catData.category,
       stars: catData.total_stars,
       percentage: total > 0 ? (catData.total_stars / total) * 100 : 0,
-      mom_growth_pct: catData.mom_growth_pct || 0,
+      mom_growth_pct: catData.mom_growth_pct ?? null,
       weekly_velocity: catData.weekly_velocity || 0,
       repo_count: catData.repo_count || 0,
       avg_open_prs: catData.avg_open_prs || 0,
@@ -298,7 +307,10 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
     const totalRepos = data.reduce((sum, c) => sum + (c.repo_count || 0), 0);
     const totalVelocity = data.reduce((sum, c) => sum + (c.weekly_velocity || 0), 0);
     const avgTrend = data.reduce((sum, c) => sum + (c.trend_composite || 0), 0) / (data.length || 1);
-    const avgGrowth = data.reduce((sum, c) => sum + (c.mom_growth_pct || 0), 0) / (data.length || 1);
+    const comparableAll = data.filter((c) => c.mom_growth_pct != null);
+    const avgGrowth = comparableAll.length > 0
+      ? comparableAll.reduce((sum, c) => sum + (c.mom_growth_pct as number), 0) / comparableAll.length
+      : null;
     const avgOpenPRs = data.reduce((sum, c) => sum + (c.avg_open_prs || 0), 0) / (data.length || 1);
     
     return {
@@ -601,12 +613,18 @@ export function ModernCategoryCards({ data }: ModernCategoryCardsProps) {
             }}>
               <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)" }}>MOMENTUM</span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "#ffffff", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
-                {activeProfile ? `+${formatNumber(activeProfile.weekly_velocity)}/wk` : `+${formatNumber(ecosystemSummary.totalVelocity)}/wk`}
+                {activeProfile
+                  ? (activeProfile.weekly_velocity == null ? "not enough data" : `+${formatNumber(activeProfile.weekly_velocity)}/wk`)
+                  : `+${formatNumber(ecosystemSummary.totalVelocity)}/wk`}
               </span>
-              <span style={{ fontSize: "12px", color: activeProfile && activeProfile.mom_growth_pct >= 0 ? "var(--accent-green)" : activeProfile ? "var(--accent-red)" : "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {activeProfile 
-                  ? `${activeProfile.mom_growth_pct >= 0 ? "+" : ""}${activeProfile.mom_growth_pct.toFixed(1)}% MoM Growth`
-                  : `${ecosystemSummary.avgGrowth >= 0 ? "+" : ""}${ecosystemSummary.avgGrowth.toFixed(1)}% MoM Avg`
+              <span style={{ fontSize: "12px", color: activeProfile ? (activeProfile.mom_growth_pct == null ? "var(--text-muted)" : activeProfile.mom_growth_pct >= 0 ? "var(--accent-green)" : "var(--accent-red)") : "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {activeProfile
+                  ? (activeProfile.mom_growth_pct == null
+                      ? "not enough data"
+                      : `${activeProfile.mom_growth_pct >= 0 ? "+" : ""}${activeProfile.mom_growth_pct.toFixed(1)}% Growth`)
+                  : (ecosystemSummary.avgGrowth == null
+                      ? "not enough data"
+                      : `${ecosystemSummary.avgGrowth >= 0 ? "+" : ""}${ecosystemSummary.avgGrowth.toFixed(1)}% Avg`)
                 }
               </span>
             </div>
