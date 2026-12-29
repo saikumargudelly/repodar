@@ -37,6 +37,7 @@ from app.services.github_search import (
 from app.services.organization_intelligence import (
     get_rotational_organizations,
     discover_dynamic_organization_repos,
+    discover_dynamic_organizations_batch,
     sync_dynamic_organizations,
     prune_dynamic_organizations,
 )
@@ -781,22 +782,22 @@ async def auto_discover_and_sync(force: bool = False) -> dict:
 
             rotational_orgs = await run_in_pipeline_thread(_get_and_sync_orgs_sync)
             if rotational_orgs and GITHUB_TOKEN:
-                logger.info(f"Dynamic Organization Discovery: Querying {len(rotational_orgs)} dynamic organizations")
+                logger.info(f"Dynamic Organization Discovery: Querying {len(rotational_orgs)} dynamic organizations via GraphQL")
+                org_models = [DynamicOrganization(id=o["id"], login=o["login"]) for o in rotational_orgs]
                 async with aiohttp.ClientSession() as org_session:
-                    org_results = await asyncio.gather(*[
-                        discover_dynamic_organization_repos(
-                            org_session,
-                            DynamicOrganization(id=o["id"], login=o["login"]),
-                            GITHUB_TOKEN,
-                            limit=10,
-                        )
-                        for o in rotational_orgs
-                    ], return_exceptions=True)
-                    for ores in org_results:
+                    org_batches, advanceable_org_ids = await discover_dynamic_organizations_batch(
+                        org_session,
+                        org_models,
+                        GITHUB_TOKEN,
+                        limit=25,
+                    )
+                    for ores in org_batches:
                         if isinstance(ores, list):
                             all_results.append(ores)
 
                 def _mark_orgs_synced_sync(org_ids: list[str]):
+                    if not org_ids:
+                        return
                     _db = SessionLocal()
                     try:
                         _now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -808,7 +809,8 @@ async def auto_discover_and_sync(force: bool = False) -> dict:
                     finally:
                         _db.close()
 
-                await run_in_pipeline_thread(_mark_orgs_synced_sync, [o["id"] for o in rotational_orgs])
+                if advanceable_org_ids:
+                    await run_in_pipeline_thread(_mark_orgs_synced_sync, advanceable_org_ids)
         except Exception as org_err:
             logger.warning(f"Dynamic organization discovery step skipped due to error: {org_err}")
 

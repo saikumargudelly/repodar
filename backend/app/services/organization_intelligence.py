@@ -4,6 +4,7 @@ Free of hardcoded organizations or static technology lists.
 Dynamically extracts organizations and the technologies they achieve from GitHub repositories,
 tracks delta additions and deletions, and drives bounded organization-level discovery.
 """
+import asyncio
 import logging
 from collections import Counter
 from datetime import datetime, timezone, timedelta
@@ -274,54 +275,285 @@ def get_rotational_organizations(db: Session, batch_size: int = 10) -> List[Dyna
     return tier1_orgs + other_orgs
 
 
-async def discover_dynamic_organization_repos(
+GRAPHQL_URL = "https://api.github.com/graphql"
+_MAX_REST_FALLBACK_PAGES = 3
+_DEFAULT_ORG_REPO_LIMIT = 25
+
+
+def _map_graphql_repo_node(node: Dict[str, Any], org_login: str, iso_now: str) -> Dict[str, Any]:
+    """Map a GitHub GraphQL Repository node to the REST-compatible dict shape used by ingestion."""
+    owner_obj = node.get("owner") or {}
+    owner_login = owner_obj.get("login") or org_login
+    name = node.get("name") or ""
+    full_name = node.get("nameWithOwner") or f"{owner_login}/{name}"
+    lang_obj = node.get("primaryLanguage")
+    language = lang_obj.get("name") if isinstance(lang_obj, dict) else None
+    topic_nodes = ((node.get("repositoryTopics") or {}).get("nodes")) or []
+    topics = [
+        tn["topic"]["name"]
+        for tn in topic_nodes
+        if isinstance(tn, dict) and isinstance(tn.get("topic"), dict) and tn["topic"].get("name")
+    ]
+    return {
+        "id": node.get("databaseId"),
+        "full_name": full_name,
+        "name": name,
+        "owner": {"login": owner_login},
+        "html_url": node.get("url") or f"https://github.com/{full_name}",
+        "description": node.get("description") or "",
+        "language": language,
+        "stargazers_count": node.get("stargazerCount") or 0,
+        "forks_count": node.get("forkCount") or 0,
+        "archived": bool(node.get("isArchived", False)),
+        "fork": bool(node.get("isFork", False)),
+        "created_at": node.get("createdAt"),
+        "pushed_at": node.get("pushedAt"),
+        "topics": topics,
+        "_provenance": {
+            "query": f"org:{org_login}",
+            "source": "dynamic_organization",
+            "organization": org_login,
+            "discovered_at": iso_now,
+        },
+    }
+
+
+def _is_not_found_graphql_error(err: Dict[str, Any]) -> bool:
+    err_type = str(err.get("type") or "").upper()
+    msg = str(err.get("message") or "").lower()
+    return err_type == "NOT_FOUND" or "could not resolve to a repositoryowner" in msg
+
+
+async def _fetch_org_repos_rest_fallback(
     session: aiohttp.ClientSession,
     org: DynamicOrganization,
     github_token: str,
-    limit: int = 25,
-) -> List[Dict[str, Any]]:
+    limit: int = _DEFAULT_ORG_REPO_LIMIT,
+) -> tuple[str, List[Dict[str, Any]]]:
     """
-    Query GitHub API for an organization's repositories sorted by stars, tagged with discovery provenance.
-    Respects global rate limiting to ensure API usage stays strictly bounded.
-    """
-    from app.services.github_search import _SEARCH_LIMITER
+    Bounded REST fallback for a single org when GraphQL fails transiently.
 
+    NOTE: GitHub's REST `GET /users/{login}/repos` endpoint cannot sort by stars
+    (only created/updated/pushed/full_name). We fetch up to `_MAX_REST_FALLBACK_PAGES`
+    (<= 300 recently pushed owned repos), sort locally by `stargazers_count DESC`,
+    and slice `[:limit]`. For >300-repo orgs with dormant top-star repos, coverage
+    during fallback is reduced compared to the primary GraphQL query.
+
+    Returns: (status, repos) where status is `"ok"`, `"not_found"`, or `"transient_error"`.
+    """
     headers = {
         "Authorization": f"Bearer {github_token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    url = f"{REST_BASE}/search/repositories"
-    query = f"org:{org.login} fork:true"
-    params = {
-        "q": query,
-        "sort": "stars",
-        "order": "desc",
-        "per_page": min(max(limit, 25), 50),
-    }
+    url = f"{REST_BASE}/users/{org.login}/repos"
+    collected: List[Dict[str, Any]] = []
+    iso_now = _utcnow().isoformat()
 
-    discovered = []
     try:
-        await _SEARCH_LIMITER.acquire()
-        async with session.get(url, headers=headers, params=params, timeout=aiohttp.ClientTimeout(total=12)) as resp:
-            if resp.status == 200:
-                data = await resp.json()
-                items = data.get("items", [])
-                iso_now = _utcnow().isoformat()
+        for page in range(1, _MAX_REST_FALLBACK_PAGES + 1):
+            params = {
+                "type": "owner",
+                "sort": "pushed",
+                "direction": "desc",
+                "per_page": 100,
+                "page": page,
+            }
+            async with session.get(
+                url,
+                headers=headers,
+                params=params,
+                timeout=aiohttp.ClientTimeout(total=12),
+            ) as resp:
+                if resp.status == 404:
+                    logger.warning(f"[DynamicAI] REST fallback confirmed 404 for '{org.login}'")
+                    return "not_found", []
+                if resp.status != 200:
+                    logger.warning(
+                        f"[DynamicAI] REST fallback for '{org.login}' page {page} returned status {resp.status}"
+                    )
+                    return "transient_error", []
+                items = await resp.json()
+                if not isinstance(items, list):
+                    return "transient_error", []
                 for item in items:
+                    if not isinstance(item, dict):
+                        continue
                     item["_provenance"] = {
-                        "query": query,
+                        "query": f"org:{org.login}",
                         "source": "dynamic_organization",
                         "organization": org.login,
                         "discovered_at": iso_now,
                     }
-                    discovered.append(item)
-            elif resp.status == 404:
-                # Organization might have been renamed or deleted on GitHub
-                logger.warning(f"[DynamicAI] Organization '{org.login}' returned 404 on GitHub")
-            else:
-                logger.warning(f"[DynamicAI] GitHub search for org '{org.login}' returned status {resp.status}")
-    except Exception as e:
-        logger.warning(f"[DynamicAI] Error discovering repos for org '{org.login}': {e}")
+                    collected.append(item)
+                if len(items) < 100:
+                    break
+    except Exception as exc:
+        logger.warning(f"[DynamicAI] REST fallback error for '{org.login}': {exc}")
+        return "transient_error", []
 
-    return discovered
+    collected.sort(key=lambda r: r.get("stargazers_count") or 0, reverse=True)
+    return "ok", collected[:limit]
+
+
+async def discover_dynamic_organizations_batch(
+    session: aiohttp.ClientSession,
+    orgs: List[DynamicOrganization],
+    github_token: str,
+    limit: int = _DEFAULT_ORG_REPO_LIMIT,
+) -> tuple[List[List[Dict[str, Any]]], List[str]]:
+    """
+    Discover top public owned repositories for a batch of organizations/users using
+    a single GitHub GraphQL `repositoryOwner` query (5,000 pts/hr pool, 0 Search API calls).
+
+    Handles HTTP 200 GraphQL partial `errors` per alias:
+      - Succeeded orgs -> repos included; org ID added to `advanceable_org_ids`.
+      - Confirmed `NOT_FOUND` / HTTP 404 orgs -> warning logged; org ID added to
+        `advanceable_org_ids` so dead orgs do not pin the `nullsfirst()` rotation head.
+      - Transient alias / top-level errors -> per-org bounded REST `/users/{login}/repos`
+        fallback; org ID added to `advanceable_org_ids` only if fallback returns `ok`/`not_found`.
+    """
+    if not orgs:
+        return [], []
+
+    capped_limit = min(max(limit, 1), 100)
+    var_defs = ", ".join(f"$login_{i}: String!" for i in range(len(orgs)))
+    variables = {f"login_{i}": org.login for i, org in enumerate(orgs)}
+    alias_blocks = [
+        f"""
+        org_{i}: repositoryOwner(login: $login_{i}) {{
+          login
+          repositories(
+            first: {capped_limit}
+            ownerAffiliations: [OWNER]
+            privacy: PUBLIC
+            orderBy: {{field: STARGAZERS, direction: DESC}}
+          ) {{
+            nodes {{
+              databaseId
+              nameWithOwner
+              name
+              owner {{ login }}
+              url
+              description
+              primaryLanguage {{ name }}
+              stargazerCount
+              forkCount
+              isArchived
+              isFork
+              createdAt
+              pushedAt
+              repositoryTopics(first: 20) {{
+                nodes {{
+                  topic {{ name }}
+                }}
+              }}
+            }}
+          }}
+        }}"""
+        for i in range(len(orgs))
+    ]
+    graphql_query = f"query({var_defs}) {{{''.join(alias_blocks)}\n}}"
+    headers = {
+        "Authorization": f"Bearer {github_token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+    discovered_batches: List[List[Dict[str, Any]]] = []
+    advanceable_org_ids: List[str] = []
+    fallback_orgs: List[DynamicOrganization] = []
+    iso_now = _utcnow().isoformat()
+
+    try:
+        async with session.post(
+            GRAPHQL_URL,
+            headers=headers,
+            json={"query": graphql_query, "variables": variables},
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as resp:
+            if resp.status != 200:
+                logger.warning(
+                    f"[DynamicAI] GraphQL batch org discovery returned HTTP {resp.status}; falling back to REST"
+                )
+                fallback_orgs = list(orgs)
+            else:
+                payload = await resp.json()
+                data = payload.get("data") if isinstance(payload, dict) else None
+                errors = payload.get("errors") if isinstance(payload, dict) else None
+                errors_list = errors if isinstance(errors, list) else []
+
+                alias_errors: Dict[str, List[Dict[str, Any]]] = {}
+                has_global_error = False
+                for err in errors_list:
+                    if not isinstance(err, dict):
+                        continue
+                    path = err.get("path")
+                    if isinstance(path, list) and path and isinstance(path[0], str) and path[0].startswith("org_"):
+                        alias_errors.setdefault(path[0], []).append(err)
+                    else:
+                        has_global_error = True
+                        logger.warning(f"[DynamicAI] GraphQL top-level error: {err.get('message')}")
+
+                for i, org in enumerate(orgs):
+                    alias = f"org_{i}"
+                    owner_data = data.get(alias) if isinstance(data, dict) else None
+                    errs_for_org = alias_errors.get(alias, [])
+
+                    if owner_data is not None and not any(not _is_not_found_graphql_error(e) for e in errs_for_org):
+                        nodes = ((owner_data.get("repositories") or {}).get("nodes")) or []
+                        repos = [
+                            _map_graphql_repo_node(node, org.login, iso_now)
+                            for node in nodes
+                            if isinstance(node, dict) and node.get("name")
+                        ]
+                        discovered_batches.append(repos)
+                        advanceable_org_ids.append(org.id)
+                    elif owner_data is None and (
+                        any(_is_not_found_graphql_error(e) for e in errs_for_org)
+                        or (isinstance(data, dict) and alias in data and not has_global_error and not errs_for_org)
+                    ):
+                        logger.warning(f"[DynamicAI] Organization/user '{org.login}' confirmed NOT_FOUND on GitHub")
+                        advanceable_org_ids.append(org.id)
+                    else:
+                        if errs_for_org:
+                            logger.warning(
+                                f"[DynamicAI] GraphQL error for '{org.login}': "
+                                f"{[e.get('message') for e in errs_for_org]}; falling back to REST"
+                            )
+                        fallback_orgs.append(org)
+    except Exception as exc:
+        logger.warning(f"[DynamicAI] GraphQL batch org discovery error: {exc}; falling back to REST")
+        fallback_orgs = list(orgs)
+
+    if fallback_orgs:
+        fallback_results = await asyncio.gather(*[
+            _fetch_org_repos_rest_fallback(session, org, github_token, limit=capped_limit)
+            for org in fallback_orgs
+        ], return_exceptions=True)
+        for org, res in zip(fallback_orgs, fallback_results):
+            if isinstance(res, Exception):
+                logger.warning(f"[DynamicAI] REST fallback raised for '{org.login}': {res}")
+                continue
+            status, repos = res
+            if status == "ok":
+                discovered_batches.append(repos)
+                advanceable_org_ids.append(org.id)
+            elif status == "not_found":
+                advanceable_org_ids.append(org.id)
+            # transient_error intentionally leaves org.id out of advanceable_org_ids
+
+    return discovered_batches, advanceable_org_ids
+
+
+async def discover_dynamic_organization_repos(
+    session: aiohttp.ClientSession,
+    org: DynamicOrganization,
+    github_token: str,
+    limit: int = _DEFAULT_ORG_REPO_LIMIT,
+) -> List[Dict[str, Any]]:
+    """Single-org compatibility wrapper delegating to batched GraphQL org discovery."""
+    batches, _ = await discover_dynamic_organizations_batch(
+        session, [org], github_token, limit=limit
+    )
+    return batches[0] if batches else []

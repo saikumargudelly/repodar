@@ -209,8 +209,8 @@ class TestAutoDiscoverAndSync:
             "app.services.ingestion.search_by_star_threshold",
             side_effect=_async([]),
         ), patch(
-            "app.services.ingestion.discover_dynamic_organization_repos",
-            side_effect=_async([]),
+            "app.services.ingestion.discover_dynamic_organizations_batch",
+            side_effect=_async(([], [])),
         ):
             result = asyncio.run(
                 auto_discover_and_sync()
@@ -245,8 +245,8 @@ class TestAutoDiscoverAndSync:
             "app.services.ingestion.search_by_star_threshold",
             side_effect=_async([]),
         ), patch(
-            "app.services.ingestion.discover_dynamic_organization_repos",
-            side_effect=_async([]),
+            "app.services.ingestion.discover_dynamic_organizations_batch",
+            side_effect=_async(([], [])),
         ):
             result = asyncio.run(
                 auto_discover_and_sync()
@@ -276,8 +276,8 @@ class TestAutoDiscoverAndSync:
             "app.services.ingestion.search_by_star_threshold",
             side_effect=_async([]),
         ), patch(
-            "app.services.ingestion.discover_dynamic_organization_repos",
-            side_effect=_async([]),
+            "app.services.ingestion.discover_dynamic_organizations_batch",
+            side_effect=_async(([], [])),
         ):
             result = asyncio.run(
                 auto_discover_and_sync()
@@ -298,7 +298,7 @@ class TestAutoDiscoverAndSync:
 
         with patch("app.services.ingestion.search_top_repos", side_effect=_raise), \
              patch("app.services.ingestion.search_by_star_threshold", side_effect=_raise), \
-             patch("app.services.ingestion.discover_dynamic_organization_repos", side_effect=_raise):
+             patch("app.services.ingestion.discover_dynamic_organizations_batch", side_effect=_raise):
             result = asyncio.run(
                 auto_discover_and_sync()
             )
@@ -318,8 +318,8 @@ class TestAutoDiscoverAndSync:
             "app.services.ingestion.search_by_star_threshold",
             side_effect=_async([]),
         ), patch(
-            "app.services.ingestion.discover_dynamic_organization_repos",
-            side_effect=_async([]),
+            "app.services.ingestion.discover_dynamic_organizations_batch",
+            side_effect=_async(([], [])),
         ):
             result = asyncio.run(
                 auto_discover_and_sync()
