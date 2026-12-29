@@ -737,53 +737,135 @@ class AsyncRateLimiter:
 _SEARCH_LIMITER = AsyncRateLimiter(30 if os.getenv("GITHUB_TOKEN") else 10, 60.0)
 
 
+class GitHubSearchValidationError(Exception):
+    """Raised when GitHub Search API rejects a query with HTTP 422."""
+
+
+_VALID_TOPIC_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._+-]{0,49}$")
+_RESERVED_BOOLEAN_TOKENS = {"and", "or", "not"}
+
+
+def _build_coalesced_topic_query(group: list[str], qualifier_suffix: str = "") -> str:
+    """Format a validated group of raw topic slugs into a phrase-quoted `in:topics` query."""
+    clause = " OR ".join(f'"{slug}"' for slug in group) + " in:topics"
+    return f"{clause} {qualifier_suffix}".strip() if qualifier_suffix else clause
+
+
+def _coalesce_topic_groups(
+    topics: list[str],
+    qualifier_suffix: str = "",
+    max_terms: int = 4,
+    max_chars: int = 220,
+) -> list[list[str]]:
+    """
+    Sanitize topic strings and pack them into boolean `OR` groups obeying GitHub's
+    limits (`<= 4` terms = `<= 3` `OR` operators, and `<= max_chars` total length).
+    """
+    cleaned: list[str] = []
+    seen_slugs: set[str] = set()
+    for raw_topic in topics:
+        if not isinstance(raw_topic, str):
+            continue
+        slug = raw_topic.strip().lower()
+        if slug.startswith("topic:"):
+            slug = slug[6:].strip()
+        if not slug or slug in seen_slugs:
+            continue
+        if slug in _RESERVED_BOOLEAN_TOKENS or not _VALID_TOPIC_SLUG_RE.match(slug):
+            logger.debug("Skipping invalid GitHub topic token during coalescing: %r", raw_topic)
+            continue
+        seen_slugs.add(slug)
+        cleaned.append(slug)
+
+    groups: list[list[str]] = []
+    current: list[str] = []
+    for slug in cleaned:
+        candidate = current + [slug]
+        if (
+            current
+            and (
+                len(candidate) > max_terms
+                or len(_build_coalesced_topic_query(candidate, qualifier_suffix)) > max_chars
+            )
+        ):
+            groups.append(current)
+            current = [slug]
+        else:
+            current = candidate
+
+    if current:
+        groups.append(current)
+    return groups
+
+
 async def _fetch_search(
     period: str,
     limit: int,
     topics: list[str] | None = None,
 ) -> list[dict]:
     """
-    Find the most relevant repos for a period + topic set.
+    Find the most relevant repos for a period + topic set using coalesced
+    `in:topics` `OR` queries (`<= 4` terms/query, `sort=stars`, `per_page=100`).
 
-    Strategy
-    ────────
-    • Short periods (7d / 30d): dual-sort — for each topic run BOTH
-        sort=stars  (established leaders with recent activity)
-        sort=updated  (newly-active breakout repos with a lower star floor)
-      This captures repos gaining fast momentum that haven't yet accumulated
-      massive total stars.
-
-    • Medium/long periods (90d / 365d): sort=stars with pushed-date filter and
-      a modest star floor to exclude noise.
-
-    • Very long (3y / 5y): no pushed-date filter, sort=stars, high floor —
-      surfaces all-time established repos regardless of recent activity.
-
-    All calls share _SEARCH_SEMAPHORE to avoid rate-limit 429s.
+    Falls back to individual `topic:<slug>` queries if GitHub returns HTTP 422
+    for a coalesced group.
     """
     if topics is None:
         topics = AI_TOPIC_QUERIES
 
     no_date   = period in {"3y", "5y"}
-    short     = period in {"7d", "30d"}
     start     = _start_date(period)
     min_stars = MIN_STARS_SEARCH.get(period, 50)
 
-    queries: list[tuple[str, str]] = []   # (query_string, sort_key)
-    for topic in topics:
-        if no_date:
-            queries.append((f"{topic} stars:>={min_stars}", "stars"))
-        else:
-            queries.append((f"{topic} pushed:>={start} stars:>={min_stars}", "stars"))
-            if short:
-                # Lower floor catches breakout repos not yet widely starred
-                floor = max(10, min_stars // 5)
-                queries.append((f"{topic} pushed:>={start} stars:>={floor}", "updated"))
+    qualifier_suffix = (
+        f"stars:>={min_stars}"
+        if no_date
+        else f"pushed:>={start} stars:>={min_stars}"
+    )
+    topic_groups = _coalesce_topic_groups(
+        topics,
+        qualifier_suffix=qualifier_suffix,
+        max_terms=4,
+        max_chars=220,
+    )
+    if not topic_groups:
+        return []
+
+    async def _fetch_group(session: aiohttp.ClientSession, group: list[str]) -> list[dict]:
+        coalesced_query = _build_coalesced_topic_query(group, qualifier_suffix)
+        try:
+            return await _search_api(
+                session,
+                coalesced_query,
+                sort="stars",
+                per_page=100,
+                raise_on_422=True,
+            )
+        except GitHubSearchValidationError:
+            logger.warning(
+                "Coalesced GitHub Search returned 422; falling back to single-topic queries for group=%s",
+                group,
+            )
+            fallback_batches = await asyncio.gather(*[
+                _search_api(
+                    session,
+                    f"topic:{slug} {qualifier_suffix}".strip(),
+                    sort="stars",
+                    per_page=100,
+                    raise_on_422=False,
+                )
+                for slug in group
+            ], return_exceptions=True)
+            merged: list[dict] = []
+            for fb in fallback_batches:
+                if isinstance(fb, list):
+                    merged.extend(fb)
+            return merged
 
     async with aiohttp.ClientSession() as session:
         batches = await asyncio.gather(*[
-            _search_api(session, q, sort=sort_key, per_page=100)  # Increased from 50 to 100
-            for q, sort_key in queries
+            _fetch_group(session, group)
+            for group in topic_groups
         ], return_exceptions=True)
 
     seen: dict[str, dict] = {}
@@ -812,6 +894,7 @@ async def _search_api(
     query: str,
     sort: str = "stars",
     per_page: int = 100,  # Increased from 50 to 100
+    raise_on_422: bool = False,
 ) -> list[dict]:
     """Search GitHub repos with smart retries and exponential backoff + jitter."""
     url = f"{REST_BASE}/search/repositories"
@@ -860,13 +943,26 @@ async def _search_api(
                         
                     if resp.status == 422:
                         logger.debug(f"GitHub Search 422 (invalid query): {query[:80]}")
+                        if raise_on_422:
+                            raise GitHubSearchValidationError(f"GitHub Search 422 on query: {query[:120]}")
                         return []
                         
                     if resp.status != 200:
                         logger.warning(f"GitHub Search HTTP {resp.status} for query '{query[:60]}'")
                         return []
                         
-                    return (await resp.json()).get("items", [])
+                    payload = await resp.json()
+                    items = payload.get("items", [])
+                    if payload.get("incomplete_results") is True:
+                        logger.warning(
+                            "GitHub Search returned incomplete_results=True for query '%s' (items=%d, total_count=%s)",
+                            query[:80],
+                            len(items),
+                            payload.get("total_count"),
+                        )
+                    return items
+        except GitHubSearchValidationError:
+            raise
         except asyncio.TimeoutError:
             logger.warning(f"GitHub Search timeout on query '{query[:60]}' (attempt {attempt + 1}/{max_retries})")
             if attempt < max_retries - 1:
