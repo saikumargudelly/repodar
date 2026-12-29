@@ -69,7 +69,9 @@ class QueryExpansionEngine:
         except Exception:
             pass
 
-        query_hash = hashlib.md5(query.strip().lower().encode("utf-8")).hexdigest()
+        query_hash = hashlib.md5(
+            query.strip().lower().encode("utf-8"), usedforsecurity=False
+        ).hexdigest()
         cache_key = f"research:expansion:{query_hash}"
 
         if cache_backend:

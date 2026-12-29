@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: production
-      url: ${{ secrets.OCI_BACKEND_URL }}
+      url: https://repodar-fastapi.duckdns.org
     steps:
       - name: Deploy and restart systemd service on OCI
         uses: appleboy/ssh-action@v1.2.0

@@ -631,10 +631,11 @@ async def run_full_pipeline_stream(
     import logging
     import os
     import sys
+    import tempfile
     from pathlib import Path
 
     _logger = logging.getLogger("app.admin")
-    lock_path = "/tmp/repodar_pipeline.lock"
+    lock_path = str(Path(tempfile.gettempdir()) / "repodar_pipeline.lock")
     script_path = str(Path(__file__).resolve().parents[2] / "run_pipeline.py")
     cmd = [sys.executable, script_path]
     if force_discovery:
