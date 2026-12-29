@@ -365,3 +365,56 @@ def test_run_all_stream_subprocess_handoff_no_lock_collision(tmp_path, monkeypat
     assert "LOCK_COLLISION" not in body
     assert '"exit_code": 0' in body
 
+
+def test_run_all_stream_detached_inherits_stdio_no_pipe_deadlock(tmp_path, monkeypatch, capfd):
+    """
+    Verify non-streaming /admin/run-all-stream (_spawn_detached) omits stdout/stderr
+    PIPE arguments so the child inherits OS stdout/stderr and >256 KB of output
+    cannot deadlock on an unread pipe buffer, while leaving the streaming path unchanged.
+    """
+    from pathlib import Path
+    from app.routers import admin as admin_router
+
+    done_marker = tmp_path / "detached_done.txt"
+    heavy_child = tmp_path / "heavy_output_pipeline.py"
+    heavy_child.write_text(
+        "import pathlib, sys\n"
+        "chunk = 'X' * 8192 + '\\n'\n"
+        "for _ in range(40):  # >320 KB across stdout/stderr (> 64 KB pipe buffer)\n"
+        "    sys.stdout.write(chunk)\n"
+        "    sys.stdout.flush()\n"
+        "    sys.stderr.write(chunk)\n"
+        "    sys.stderr.flush()\n"
+        f"pathlib.Path({str(done_marker)!r}).write_text('DONE')\n"
+    )
+
+    mini_app = FastAPI()
+    mini_app.include_router(admin_router.router)
+
+    captured_kwargs: list[dict] = []
+    orig_create_subproc = asyncio.create_subprocess_exec
+
+    async def _redirected_subproc(*args, **kwargs):
+        captured_kwargs.append(dict(kwargs))
+        new_args = list(args)
+        if len(new_args) >= 2 and str(new_args[1]).endswith("run_pipeline.py"):
+            new_args[1] = str(heavy_child)
+        return await orig_create_subproc(*new_args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", _redirected_subproc)
+    monkeypatch.setenv("ADMIN_SECRET_KEY", "test-secret")
+
+    client = TestClient(mini_app)
+    resp = client.post(
+        "/admin/run-all-stream",
+        headers={"X-Admin-Key": "test-secret", "Accept": "application/json"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "triggered"
+    assert captured_kwargs == [{}]
+    assert done_marker.read_text() == "DONE"
+    out, err = capfd.readouterr()
+    assert len(out) > 256 * 1024
+    assert len(err) > 256 * 1024
+
+

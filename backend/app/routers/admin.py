@@ -660,11 +660,7 @@ async def run_full_pipeline_stream(
             )
 
         async def _spawn_detached():
-            proc = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-            )
+            proc = await asyncio.create_subprocess_exec(*cmd)
             await proc.wait()
 
         background_tasks.add_task(_spawn_detached)
